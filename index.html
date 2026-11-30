@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>MAUS: El sobreviviente · Fanzine 3D · Agustín Sáez</title>
+    <meta name="description" content="Fanzine interactivo en 3D sobre Maus de Art Spiegelman. Agustín Sáez, 1° Medio, Lenguaje y Comunicación." />
+    <meta name="theme-color" content="#0b0908" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%238B231D'/%3E%3Ctext x='32' y='46' font-size='38' text-anchor='middle' fill='%23ECE3D2' font-family='Impact,sans-serif'%3EM%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage" aria-label="Fanzine MAUS en 3D"></div>
+
+      <div id="loader" role="status">
+        <div class="loader-mask">MAUS</div>
+        <p id="loader-text">Imprimiendo las 8 caras…</p>
+        <div class="loader-bar"><span id="loader-fill"></span></div>
+      </div>
+
+      <header class="badge" aria-label="Título">
+        <span class="badge-title">MAUS: El sobreviviente</span>
+        <span class="badge-sub">Agustín Sáez · 1° Medio</span>
+      </header>
+
+      <nav class="tools" aria-label="Herramientas">
+        <button id="btn-reader" class="tool" type="button" title="Modo Lectura / Imprimir (R)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 5.2 4.2 5 4.5 5H11v14H4.5a.5.5 0 0 1-.5-.5v-13Zm16 0c0-.3-.2-.5-.5-.5H13v14h6.5c.3 0 .5-.2.5-.5v-13Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <span class="tool-label">Modo Lectura / Imprimir</span>
+        </button>
+        <button id="btn-light" class="tool" type="button" title="Cambiar luz (L)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="tool-label" id="light-label">Lámpara</span>
+        </button>
+        <button id="btn-sound" class="tool" type="button" title="Sonido papel" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z M15.5 9a4 4 0 0 1 0 6 M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="tool-label">Sonido papel</span>
+        </button>
+        <button id="btn-help" class="tool tool-round" type="button" title="Controles" aria-expanded="false" aria-controls="help">?</button>
+        <div id="help" class="help" hidden>
+          <h3>Controles</h3>
+          <ul>
+            <li><b>Arrastrar una hoja</b> para pasarla</li>
+            <li><b>Clic en el borde</b> de una hoja: pasa una página</li>
+            <li><b>Arrastrar el fondo</b> para rotar en 3D</li>
+            <li><b>Rueda / pellizco</b> para acercar</li>
+            <li><b>Doble clic</b> en una cara: zoom (Esc vuelve)</li>
+            <li><b>← →</b> páginas · <b>1 2 3</b> vistas · <b>L</b> luz · <b>R</b> lectura</li>
+          </ul>
+        </div>
+      </nav>
+
+      <div id="hint" class="hint">Arrastra una hoja para pasarla · Arrastra el fondo para rotar en 3D</div>
+
+      <footer class="dock" aria-label="Navegación del fanzine">
+        <div class="dock-nav">
+          <button id="btn-prev" class="dock-btn" type="button">← Anterior</button>
+          <div class="indicator">
+            <span id="spread-label" class="spread-label">Cara 1 · Portada</span>
+            <div id="dots" class="dots" role="tablist" aria-label="Pliegos"></div>
+          </div>
+          <button id="btn-next" class="dock-btn" type="button">Siguiente →</button>
+        </div>
+        <div class="dock-sep" aria-hidden="true"></div>
+        <div class="seg" role="group" aria-label="Vista de cámara">
+          <button type="button" class="seg-btn active" data-view="desk">Mesa 3D</button>
+          <button type="button" class="seg-btn" data-view="read">Lectura</button>
+          <button type="button" class="seg-btn" data-view="inspect">Inspección 360°</button>
+        </div>
+      </footer>
+
+      <section id="reader" class="reader" hidden aria-modal="true" role="dialog" aria-label="Modo lectura e impresión">
+        <div class="reader-top">
+          <div class="reader-title">
+            <strong>MAUS: El sobreviviente</strong>
+            <span>Agustín Sáez · 1° Medio · Lenguaje y Comunicación</span>
+          </div>
+          <div id="reader-tabs" class="reader-tabs" role="tablist"></div>
+          <div class="reader-actions">
+            <button id="btn-print" type="button" class="reader-btn primary">Imprimir / Guardar PDF</button>
+            <button id="btn-reader-close" type="button" class="reader-btn">Cerrar ✕</button>
+          </div>
+        </div>
+        <div id="reader-pages" class="reader-pages"></div>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
