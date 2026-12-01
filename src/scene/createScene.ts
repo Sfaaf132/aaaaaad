@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { PaperSound } from '../audio/paperSound';
-import { createDustSprite, createMatMaps, createRulerTexture, createWoodMaps } from '../textures/paperMaterialMaps';
+import { createDustSprite, createMatMaps, createRulerTexture, createWallMaps, createWoodMaps } from '../textures/paperMaterialMaps';
+import type { RenderedFace } from '../textures/renderPageCanvas';
+import { buildDeskProps } from './deskProps';
 import { CameraRig, ViewMode } from './CameraRig';
 import { FanzineBook, PAGE_W } from './FanzineBook';
 
@@ -44,8 +46,8 @@ interface LightParams {
 }
 
 const PRESETS: Record<LightPreset, LightParams> = {
-  lamp: { spot: 100, sun: 0, fill: 0.6, rim: 0.7, env: 0.45, exposure: 1.0, bulb: 5, bg: new THREE.Color(0x0b0908), fogDensity: 0.052 },
-  day: { spot: 45, sun: 2.4, fill: 0.9, rim: 0.4, env: 0.95, exposure: 1.05, bulb: 0.6, bg: new THREE.Color(0x51493f), fogDensity: 0.026 },
+  lamp: { spot: 72, sun: 0, fill: 0.74, rim: 0.65, env: 0.54, exposure: 1.0, bulb: 5, bg: new THREE.Color(0x16110e), fogDensity: 0.022 },
+  day: { spot: 45, sun: 2.4, fill: 0.9, rim: 0.4, env: 0.95, exposure: 1.05, bulb: 0.6, bg: new THREE.Color(0x6e6357), fogDensity: 0.014 },
 };
 
 function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material): THREE.Mesh {
@@ -56,7 +58,7 @@ function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material)
   return m;
 }
 
-export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: SceneCallbacks = {}): SceneApi {
+export function createScene(host: HTMLElement, faces: RenderedFace[], cb: SceneCallbacks = {}): SceneApi {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(host.clientWidth, host.clientHeight);
@@ -74,7 +76,7 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
   scene.environmentIntensity = PRESETS.lamp.env;
-  scene.fog = new THREE.FogExp2(0x0b0908, 0.052);
+  scene.fog = new THREE.FogExp2(0x16110e, 0.022);
 
   const camera = new THREE.PerspectiveCamera(40, host.clientWidth / host.clientHeight, 0.1, 80);
   camera.position.set(2.9, 5.0, 5.4);
@@ -96,6 +98,20 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
   desk.position.set(0, -0.4, -3);
   desk.receiveShadow = true;
   scene.add(desk);
+
+  const wallMaps = createWallMaps();
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallMaps.map, bumpMap: wallMaps.bumpMap, bumpScale: 0.8, roughness: 0.95, color: 0x5a4a3c });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 18), wallMat);
+  wall.position.set(0, 9, -5.6);
+  wall.receiveShadow = true;
+  scene.add(wall);
+  const baseboard = new THREE.Mesh(new THREE.BoxGeometry(34, 0.5, 0.14), new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.5, metalness: 0.02 }));
+  baseboard.position.set(0, 0.25, -5.53);
+  baseboard.castShadow = baseboard.receiveShadow = true;
+  scene.add(baseboard);
+  const bounce = new THREE.PointLight(0xffb870, 40, 0, 2);
+  bounce.position.set(-3.2, 2.6, -4.2);
+  scene.add(bounce);
 
   const matMaps = createMatMaps();
   const matTop = new THREE.MeshStandardMaterial({
@@ -157,7 +173,7 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
   lamp.add(head);
   scene.add(lamp);
 
-  const spot = new THREE.SpotLight(0xffe7c2, PRESETS.lamp.spot, 0, 0.62, 0.9, 2);
+  const spot = new THREE.SpotLight(0xffe7c2, PRESETS.lamp.spot, 0, 0.68, 0.95, 2);
   lamp.updateMatrixWorld(true);
   spot.position.copy(head.localToWorld(new THREE.Vector3(0, -0.38, 0)));
   spot.target.position.copy(lookAt);
@@ -194,7 +210,7 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
   /* ----------------------------------------------------------- props */
   const props = new THREE.Group();
   const ruler = new THREE.Mesh(
-    new THREE.BoxGeometry(5.4, 0.014, 0.36),
+    new THREE.BoxGeometry(3.6, 0.014, 0.36),
     [
       brass,
       brass,
@@ -204,55 +220,12 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
       brass,
     ],
   );
-  ruler.position.set(-0.5, 0.019, -2.02);
+  ruler.position.set(-0.7, 0.019, -2.06);
   ruler.rotation.y = -0.03;
   ruler.castShadow = ruler.receiveShadow = true;
   props.add(ruler);
 
-  const penG = new THREE.Group();
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b3f1e, roughness: 0.5, metalness: 0.05 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 1.9, 20), woodMat);
-  body.rotation.z = Math.PI / 2;
-  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.2, 20), brass);
-  ferrule.rotation.z = Math.PI / 2;
-  ferrule.position.x = 1.0;
-  const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.036, 0.16, 20), brass);
-  holder.rotation.z = Math.PI / 2;
-  holder.position.x = 1.14;
-  const nib = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.26, 4), new THREE.MeshStandardMaterial({ color: 0xcdb36b, roughness: 0.25, metalness: 1 }));
-  nib.rotation.z = -Math.PI / 2;
-  nib.scale.set(1, 1, 0.35);
-  nib.position.x = 1.34;
-  penG.add(body, ferrule, holder, nib);
-  penG.position.set(2.1, 0.056, -1.78);
-  penG.rotation.y = 0.12;
-  penG.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
-  });
-  props.add(penG);
-
-  const bottle = new THREE.Group();
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a1018, roughness: 0.05, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 });
-  const bBody = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.38, 40), glass);
-  bBody.position.y = 0.19;
-  const bNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.1, 28), glass);
-  bNeck.position.y = 0.43;
-  const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.11, 28), new THREE.MeshStandardMaterial({ color: 0x0d0c0b, roughness: 0.35, metalness: 0.2 }));
-  bCap.position.y = 0.53;
-  const label = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.2915, 0.2915, 0.17, 40, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xb4a78c, roughness: 0.85, side: THREE.DoubleSide }),
-  );
-  label.position.y = 0.2;
-  bottle.add(bBody, bNeck, bCap, label);
-  bottle.position.set(3.15, 0.012, -1.0);
-  bottle.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
-  });
-  props.add(bottle);
+  props.add(buildDeskProps());
   scene.add(props);
 
   const DUST = 240;
@@ -271,9 +244,9 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   const dustMat = new THREE.PointsMaterial({
       map: createDustSprite(),
-      size: 0.05,
+      size: 0.032,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.25,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -302,6 +275,10 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
     renderer.toneMappingExposure = p.exposure;
     bulbMat.emissiveIntensity = p.bulb;
     (scene.background as THREE.Color).copy(p.bg);
+    const dayT = Math.min(1, Math.max(0, (0.022 - p.fogDensity) / 0.008));
+    wallMat.color.setHex(0x5a4a3c).lerp(new THREE.Color(0x9a8d7c), dayT);
+    bounce.intensity = 40 * (1 - dayT) + 3 * dayT;
+    book?.setTranslucency(1 - 0.7 * dayT);
     const fog = scene.fog as THREE.FogExp2;
     fog.color.copy(p.bg);
     fog.density = p.fogDensity;
@@ -544,12 +521,12 @@ export function createScene(host: HTMLElement, faces: HTMLCanvasElement[], cb: S
     readMix = lerpN(readMix, reading ? 1 : 0, 1 - Math.exp(-dt * 3));
     const tgt: LightParams = {
       ...base,
-      spot: base.spot * (1 - 0.5 * readMix),
+      spot: base.spot * (1 - 0.72 * readMix),
       fill: base.fill * (1 + 0.7 * readMix),
       env: base.env * (1 + 0.8 * readMix),
     };
     const k = 1 - Math.exp(-dt * 4);
-    dustMat.opacity = 0.45 * (1 - readMix);
+    dustMat.opacity = 0.25 * (1 - readMix);
     cur.spot = lerpN(cur.spot, tgt.spot, k);
     cur.sun = lerpN(cur.sun, tgt.sun, k);
     cur.fill = lerpN(cur.fill, tgt.fill, k);

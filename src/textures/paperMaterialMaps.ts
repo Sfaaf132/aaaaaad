@@ -92,12 +92,16 @@ export function createWoodMaps(): PBRMaps {
   const [col, cx] = canvasOf(w, h);
   const [bump, bx] = canvasOf(w, h);
   const [rough, rx] = canvasOf(w, h);
-  cx.fillStyle = '#3a2314';
+  cx.fillStyle = '#523520';
   cx.fillRect(0, 0, w, h);
   bx.fillStyle = '#808080';
   bx.fillRect(0, 0, w, h);
   rx.fillStyle = '#b0b0b0';
   rx.fillRect(0, 0, w, h);
+  for (let pl = 0; pl < 4; pl++) {
+    cx.fillStyle = pl % 2 ? 'rgba(120,76,38,0.16)' : 'rgba(20,10,4,0.12)';
+    cx.fillRect(0, pl * 256, w, 256);
+  }
   for (let band = 0; band < 70; band++) {
     const y0 = rnd() * h;
     const thick = 6 + rnd() * 46;
@@ -130,6 +134,15 @@ export function createWoodMaps(): PBRMaps {
       ctx2.stroke();
     }
   }
+  for (let pl = 0; pl < 4; pl++) {
+    const y = pl * 256;
+    cx.fillStyle = 'rgba(10,5,2,0.8)';
+    cx.fillRect(0, y - 1.5, w, 3);
+    bx.fillStyle = 'rgba(0,0,0,0.9)';
+    bx.fillRect(0, y - 2, w, 4);
+    rx.fillStyle = 'rgba(255,255,255,0.4)';
+    rx.fillRect(0, y - 2, w, 4);
+  }
   for (let k = 0; k < 3; k++) {
     const kx = rnd() * w;
     const ky = rnd() * h;
@@ -151,7 +164,7 @@ export function createMatMaps(): PBRMaps {
   const [col, cx] = canvasOf(w, h);
   const [bump, bx] = canvasOf(512, 512);
   const [rough, rx] = canvasOf(64, 64);
-  cx.fillStyle = '#1D2624';
+  cx.fillStyle = '#26292a';
   cx.fillRect(0, 0, w, h);
   const img = cx.getImageData(0, 0, w, h);
   for (let i = 0; i < img.data.length; i += 4) {
@@ -164,7 +177,7 @@ export function createMatMaps(): PBRMaps {
   const cm = 40;
   for (let x = 0; x <= w; x += cm / 10) {
     const major = Math.round(x / (cm / 10)) % 10 === 0;
-    cx.strokeStyle = major ? 'rgba(198,215,205,0.34)' : 'rgba(198,215,205,0.09)';
+    cx.strokeStyle = major ? 'rgba(198,215,205,0.12)' : 'rgba(198,215,205,0.035)';
     cx.lineWidth = major ? 1.6 : 0.8;
     cx.beginPath();
     cx.moveTo(x, 0);
@@ -173,21 +186,39 @@ export function createMatMaps(): PBRMaps {
   }
   for (let y = 0; y <= h; y += cm / 10) {
     const major = Math.round(y / (cm / 10)) % 10 === 0;
-    cx.strokeStyle = major ? 'rgba(198,215,205,0.34)' : 'rgba(198,215,205,0.09)';
+    cx.strokeStyle = major ? 'rgba(198,215,205,0.12)' : 'rgba(198,215,205,0.035)';
     cx.lineWidth = major ? 1.6 : 0.8;
     cx.beginPath();
     cx.moveTo(0, y);
     cx.lineTo(w, y);
     cx.stroke();
   }
-  cx.strokeStyle = 'rgba(214,194,152,0.1)';
-  cx.lineWidth = 3;
-  cx.beginPath();
-  cx.moveTo(0, 0);
-  cx.lineTo(w, h);
-  cx.moveTo(w, 0);
-  cx.lineTo(0, h);
-  cx.stroke();
+  for (let i = 0; i < 70; i++) {
+    cx.strokeStyle = `rgba(215,222,218,${0.04 + rnd() * 0.1})`;
+    cx.lineWidth = 0.8 + rnd();
+    const x = rnd() * w;
+    const y = rnd() * h;
+    cx.beginPath();
+    cx.moveTo(x, y);
+    cx.lineTo(x + (rnd() - 0.5) * 220, y + (rnd() - 0.5) * 60);
+    cx.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    cx.strokeStyle = 'rgba(150,160,165,0.35)';
+    cx.lineWidth = 1.6;
+    cx.beginPath();
+    const x = 80 + rnd() * (w - 160);
+    const y = 80 + rnd() * (h - 160);
+    cx.moveTo(x, y);
+    cx.lineTo(x + 14 + rnd() * 40, y + (rnd() - 0.5) * 10);
+    cx.stroke();
+  }
+  for (let i = 0; i < 5; i++) {
+    cx.fillStyle = 'rgba(230,226,214,0.1)';
+    cx.beginPath();
+    cx.ellipse(rnd() * w, rnd() * h, 6 + rnd() * 14, 4 + rnd() * 8, rnd() * 3, 0, Math.PI * 2);
+    cx.fill();
+  }
   cx.fillStyle = 'rgba(198,215,205,0.5)';
   cx.font = '16px monospace';
   for (let x = cm * 5; x < w; x += cm * 5) cx.fillText(String(Math.round(x / cm)), x + 3, 18);
@@ -253,4 +284,45 @@ export function createDustSprite(): THREE.CanvasTexture {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   return srgbTexture(c);
+}
+
+export function createWallMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const w = 1024;
+  const h = 1024;
+  const rnd = makeRng(5);
+  const [col, cx] = canvasOf(w, h);
+  const [bump, bx] = canvasOf(w, h);
+  cx.fillStyle = '#b9aea0';
+  cx.fillRect(0, 0, w, h);
+  bx.fillStyle = '#808080';
+  bx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const r = 30 + rnd() * 160;
+    const g = cx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rnd() > 0.5 ? 'rgba(255,248,236,0.07)' : 'rgba(70,56,40,0.08)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    cx.fillStyle = g;
+    cx.fillRect(x - r, y - r, r * 2, r * 2);
+    const g2 = bx.createRadialGradient(x, y, 0, x, y, r * 0.5);
+    g2.addColorStop(0, rnd() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.14)');
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    bx.fillStyle = g2;
+    bx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 14000; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const v = rnd();
+    cx.fillStyle = v > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)';
+    cx.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 2);
+    bx.fillStyle = v > 0.5 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)';
+    bx.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+  const m = srgbTexture(col);
+  m.repeat.set(3, 1.5);
+  const b = linearTexture(bump);
+  b.repeat.set(3, 1.5);
+  return { map: m, bumpMap: b };
 }

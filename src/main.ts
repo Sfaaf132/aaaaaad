@@ -39,11 +39,12 @@ window.__fanzineDebug = debug;
 async function boot(): Promise<void> {
   const loaderFill = $('loader-fill');
   performance.mark('faces-start');
-  const faces = await renderAllFaces((n) => {
+  const rendered = await renderAllFaces((n) => {
     loaderFill.style.width = `${Math.round((n / 8) * 100)}%`;
   });
 
   performance.mark('faces-done');
+  const faces = rendered.map((f) => f.canvas);
   const stage = $('stage');
   const hint = $('hint');
   const dotsHost = $('dots');
@@ -81,7 +82,7 @@ async function boot(): Promise<void> {
 
   const hideHint = (): void => hint.classList.add('gone');
 
-  const api = createScene(stage, faces, {
+  const api = createScene(stage, rendered, {
     onSpreadChange: (n) => {
       syncSpread(n);
       hideHint();

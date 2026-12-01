@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createPaperBumpMap, createRoughnessMapFromFace } from '../textures/paperMaterialMaps';
+import type { RenderedFace } from '../textures/renderPageCanvas';
 
 export const PAGE_W = 2.1;
 export const PAGE_H = 2.97;
@@ -59,33 +59,42 @@ export class FanzineBook {
   onSettle?: () => void;
   private wasMoving = false;
 
-  constructor(faces: HTMLCanvasElement[], renderer: THREE.WebGLRenderer, envMap?: THREE.Texture | null) {
+  private mats: THREE.MeshStandardMaterial[] = [];
+  private translucency = 1;
+
+  constructor(faces: RenderedFace[], renderer: THREE.WebGLRenderer, envMap?: THREE.Texture | null) {
     const aniso = renderer.capabilities.getMaxAnisotropy();
-    const bump = createPaperBumpMap();
-    bump.anisotropy = aniso;
     this.root.add(this.book);
     this.book.position.x = -PAGE_W / 2;
 
-    const mats = faces.map((canvas) => {
-      const map = new THREE.CanvasTexture(canvas);
+    const mats = faces.map((face) => {
+      const map = new THREE.CanvasTexture(face.canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = aniso;
       map.generateMipmaps = true;
       map.minFilter = THREE.LinearMipmapLinearFilter;
       map.magFilter = THREE.LinearFilter;
-      const rough = createRoughnessMapFromFace(canvas);
+      const rough = new THREE.CanvasTexture(face.roughness);
+      rough.colorSpace = THREE.NoColorSpace;
+      rough.anisotropy = aniso;
+      const bump = new THREE.CanvasTexture(face.bump);
+      bump.colorSpace = THREE.NoColorSpace;
+      bump.anisotropy = aniso;
       return new THREE.MeshStandardMaterial({
         map,
         bumpMap: bump,
-        bumpScale: 0.008,
+        bumpScale: 0.015,
         roughnessMap: rough,
         roughness: 1,
         metalness: 0.02,
         side: THREE.FrontSide,
         envMap: envMap ?? null,
-        envMapIntensity: 0.16,
+        envMapIntensity: 0.28,
+        emissive: new THREE.Color(0x2d1a0b),
+        emissiveIntensity: 0,
       });
     });
+    this.mats = mats;
 
     const idx: number[] = [];
     const idxBack: number[] = [];
@@ -199,12 +208,15 @@ export class FanzineBook {
 
   /* --------------------------------------------------------- geometry */
 
-  private restY(i: number, s: number, side: number): number {
+  private restY(i: number, s: number, side: number, vz: number, len: number): number {
     const stack = BASE_Y + (side > 0 ? LEAVES - 1 - i : i) * LEAF_STEP;
     const w = Math.exp(-Math.pow(s / CONVERGE, 2));
     const bump = ARCH * this.archScale * (s / ARCH_PEAK) * Math.exp(1 - s / ARCH_PEAK);
     const hinge = HINGE_Y + (side > 0 ? 1 : -1) * (1.5 - i) * 0.0032 * w;
-    return stack + (hinge - stack) * w + bump;
+    const sn = s / len;
+    const wave = 0.0055 * Math.sin(sn * 5.4 + i * 2.1 + vz * 2.7) * Math.sin(sn * Math.PI) * (1 - w);
+    const curl = 0.004 * Math.pow(sn, 2.2) * (i % 2 === 0 ? 1 : -0.6) * (1 - w);
+    return stack + (hinge - stack) * w + bump + wave + curl;
   }
 
   private updateLeaf(i: number): void {
@@ -218,7 +230,8 @@ export class FanzineBook {
     const theta = t * Math.PI;
     const side = t < 0.5 ? 1 : -1;
     const hov = st.hover * (1 - sinT);
-    const ds = PAGE_W / SEG_X;
+    const len = PAGE_W + (i === 1 || i === 2 ? 0.014 : 0);
+    const ds = len / SEG_X;
 
     for (let j = 0; j <= SEG_Z; j++) {
       const vz = j / SEG_Z;
@@ -230,7 +243,7 @@ export class FanzineBook {
       let prevPhi = theta;
       for (let k = 0; k <= SEG_X; k++) {
         const s = k * ds;
-        const sn = s / PAGE_W;
+        const sn = s / len;
         const phi = theta - kap * Math.pow(sn, 1.15);
         if (k > 0) {
           const mid = (phi + prevPhi) / 2;
@@ -240,7 +253,7 @@ export class FanzineBook {
         prevPhi = phi;
         const curveY = cy + 0.035 * sinT * sn;
         const restX = side * s;
-        let restYv = this.restY(i, s, side);
+        let restYv = this.restY(i, s, side, vz, len);
         if (hov > 0.001) restYv += hov * 0.3 * Math.pow(sn, 2.4) * Math.pow(vz, 2.2);
         const restXv = restX - side * hov * 0.2 * Math.pow(sn, 2.4) * Math.pow(vz, 2.2);
         const p = (j * (SEG_X + 1) + k) * 3;
@@ -500,6 +513,12 @@ export class FanzineBook {
         st.dirty = true;
       }
     }
+    for (let i = 0; i < LEAVES; i++) {
+      const t = this.leaves[i].state.turn;
+      const e = 0.16 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * this.translucency;
+      this.mats[i * 2].emissiveIntensity = e;
+      this.mats[i * 2 + 1].emissiveIntensity = e;
+    }
     const tx = this.bookXFor(this.spread);
     const dx = tx - this.bookX;
     if (Math.abs(dx) > 0.0003) {
@@ -514,6 +533,10 @@ export class FanzineBook {
     this.updateGeometry();
     if (this.wasMoving && !moving) this.onSettle?.();
     this.wasMoving = moving;
+  }
+
+  setTranslucency(k: number): void {
+    this.translucency = k;
   }
 
   get inspectLift(): number {
