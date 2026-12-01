@@ -16,7 +16,9 @@ export type ImageId =
   | 'maus-1972-cat-mouse'
   | 'maus-murderer-panel'
   | 'maus-hellplanet-grief'
-  | 'colegio-antuquenu';
+  | 'colegio-antuquenu'
+  | 'paper-cotton'
+  | 'paper-kraft';
 
 const FILES: Record<ImageId, string> = {
   'maus-cover-complete': 'maus-cover-complete.jpg',
@@ -37,6 +39,8 @@ const FILES: Record<ImageId, string> = {
   'maus-murderer-panel': 'maus-murderer-panel.png',
   'maus-hellplanet-grief': 'maus-hellplanet-grief.png',
   'colegio-antuquenu': 'colegio-antuquenu.png',
+  'paper-cotton': '../assets3d/textures/paper/Paper001_1K-JPG_Color.jpg',
+  'paper-kraft': '../assets3d/textures/paper/Paper006_1K-JPG_Color.jpg',
 };
 
 function loadOne(file: string): Promise<HTMLImageElement> {

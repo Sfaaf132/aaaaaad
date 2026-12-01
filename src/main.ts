@@ -14,6 +14,7 @@ declare global {
       openReadingModal(open: boolean): void;
       setLight(preset: string): void;
       setCameraPose(pos: [number, number, number], target: [number, number, number]): void;
+      setFoldProgress(p: number): void;
       scene?: SceneApi;
     };
   }
@@ -33,13 +34,14 @@ const debug: NonNullable<Window['__fanzineDebug']> = {
   openReadingModal: () => undefined,
   setLight: () => undefined,
   setCameraPose: () => undefined,
+  setFoldProgress: () => undefined,
 };
 window.__fanzineDebug = debug;
 
 async function boot(): Promise<void> {
   const loaderFill = $('loader-fill');
   performance.mark('faces-start');
-  const rendered = await renderAllFaces((n) => {
+  const { faces: rendered } = await renderAllFaces((n) => {
     loaderFill.style.width = `${Math.round((n / 8) * 100)}%`;
   });
 
@@ -78,11 +80,51 @@ async function boot(): Promise<void> {
   const syncView = (mode: ViewMode): void => {
     const key = mode === 'focus-left' || mode === 'focus-right' ? 'read' : mode;
     segs.forEach((s) => s.classList.toggle('active', s.dataset.view === key));
+    foldPill.hidden = mode !== 'fold';
+    if (mode !== 'fold') stopFold();
   };
 
   const hideHint = (): void => hint.classList.add('gone');
+  const foldPill = $('fold-pill');
+  const foldRange = $<HTMLInputElement>('fold-range');
+  const foldLabel = $('fold-label');
+  const foldPlay = $<HTMLButtonElement>('fold-play');
+  let foldTimer = 0;
+  const setFold = (p: number): void => {
+    api.setFoldProgress(p);
+    foldRange.value = String(Math.round(p * 100));
+    foldLabel.textContent = api.zine.stepLabel();
+  };
+  const stopFold = (): void => {
+    window.cancelAnimationFrame(foldTimer);
+    foldTimer = 0;
+    foldPlay.textContent = 'Animar';
+  };
+  const playFold = (): void => {
+    if (foldTimer) return stopFold();
+    foldPlay.textContent = 'Pausar';
+    let from = api.zine.value >= 0.995 ? 0 : api.zine.value;
+    let t0 = performance.now();
+    const tick = (now: number): void => {
+      from += (now - t0) / 11000;
+      t0 = now;
+      if (from >= 1) {
+        setFold(1);
+        stopFold();
+        return;
+      }
+      setFold(from);
+      foldTimer = window.requestAnimationFrame(tick);
+    };
+    foldTimer = window.requestAnimationFrame(tick);
+  };
+  foldRange.addEventListener('input', () => {
+    stopFold();
+    setFold(Number(foldRange.value) / 100);
+  });
+  foldPlay.addEventListener('click', playFold);
 
-  const api = createScene(stage, rendered, {
+  const api = await createScene(stage, rendered, {
     onSpreadChange: (n) => {
       syncSpread(n);
       hideHint();
@@ -181,6 +223,84 @@ async function boot(): Promise<void> {
     tabs[0].classList.add('active');
   };
 
+  const sheetHost = $('reader-sheet');
+  const modeFaces = $('mode-faces');
+  const modeSheet = $('mode-sheet');
+  let sheetBuilt = false;
+  const buildSheet = (): void => {
+    if (sheetBuilt) return;
+    sheetBuilt = true;
+    const pw = 768;
+    const ph = 1086;
+    const cv = document.createElement('canvas');
+    cv.width = pw * 4;
+    cv.height = ph * 2;
+    const c = cv.getContext('2d') as CanvasRenderingContext2D;
+    c.fillStyle = '#f4efe3';
+    c.fillRect(0, 0, cv.width, cv.height);
+    const top = [7, 6, 5, 4];
+    const bottom = [8, 1, 2, 3];
+    top.forEach((n, col) => {
+      c.save();
+      c.translate(col * pw + pw / 2, ph / 2);
+      c.rotate(Math.PI);
+      c.drawImage(faces[n - 1], -pw / 2, -ph / 2, pw, ph);
+      c.restore();
+    });
+    bottom.forEach((n, col) => c.drawImage(faces[n - 1], col * pw, ph, pw, ph));
+    c.strokeStyle = 'rgba(40,34,28,0.45)';
+    c.lineWidth = 2;
+    c.setLineDash([14, 10]);
+    for (let i = 1; i < 4; i++) {
+      c.beginPath();
+      c.moveTo(i * pw, 0);
+      c.lineTo(i * pw, cv.height);
+      c.stroke();
+    }
+    c.beginPath();
+    c.moveTo(0, ph);
+    c.lineTo(pw, ph);
+    c.moveTo(3 * pw, ph);
+    c.lineTo(4 * pw, ph);
+    c.stroke();
+    c.strokeStyle = '#c23a2d';
+    c.lineWidth = 5;
+    c.setLineDash([22, 14]);
+    c.beginPath();
+    c.moveTo(pw, ph);
+    c.lineTo(3 * pw, ph);
+    c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = '#c23a2d';
+    c.font = "600 34px 'IBM Plex Mono', monospace";
+    c.textAlign = 'center';
+    c.textBaseline = 'bottom';
+    c.fillStyle = 'rgba(244,239,227,0.95)';
+    c.fillRect(cv.width / 2 - 190, ph - 24, 380, 48);
+    c.fillStyle = '#c23a2d';
+    c.textBaseline = 'middle';
+    c.fillText('✂ CORTAR SOLO AQUÍ', cv.width / 2, ph);
+    const fig = document.createElement('figure');
+    fig.className = 'reader-page reader-sheet';
+    const img = document.createElement('img');
+    img.alt = 'Hoja plegable de 8 caras (1 pliego)';
+    img.src = cv.toDataURL('image/png');
+    fig.append(img);
+    sheetHost.appendChild(fig);
+  };
+  const setMode = (sheet: boolean): void => {
+    if (sheet) buildSheet();
+    sheetHost.hidden = !sheet;
+    pagesHost.hidden = sheet;
+    tabsHost.hidden = sheet;
+    reader.dataset.mode = sheet ? 'sheet' : 'faces';
+    modeSheet.classList.toggle('active', sheet);
+    modeFaces.classList.toggle('active', !sheet);
+  };
+  modeFaces.addEventListener('click', () => setMode(false));
+  modeSheet.addEventListener('click', () => setMode(true));
+  reader.dataset.mode = 'faces';
+
   const openReader = (open: boolean): void => {
     if (open) buildReader();
     reader.hidden = !open;
@@ -220,6 +340,9 @@ async function boot(): Promise<void> {
       case '3':
         api.setView('inspect');
         break;
+      case '4':
+        api.setView('fold');
+        break;
       case 'l':
       case 'L':
         toggleLight();
@@ -246,7 +369,9 @@ async function boot(): Promise<void> {
   debug.openReadingModal = (open) => openReader(open);
   debug.setLight = (p) => setLight(p as LightPreset, true);
   debug.setCameraPose = (pos, target) => api.setCameraPose(pos, target);
+  debug.setFoldProgress = (p) => setFold(p);
   debug.ready = true;
+  (debug as unknown as { setReaderMode: (s: boolean) => void }).setReaderMode = setMode;
 
   window.setTimeout(() => $('loader').classList.add('done'), 250);
 }

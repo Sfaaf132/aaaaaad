@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { RenderedFace } from '../textures/renderPageCanvas';
 
 export const PAGE_W = 2.1;
 export const PAGE_H = 2.97;
@@ -62,38 +61,10 @@ export class FanzineBook {
   private mats: THREE.MeshStandardMaterial[] = [];
   private translucency = 1;
 
-  constructor(faces: RenderedFace[], renderer: THREE.WebGLRenderer, envMap?: THREE.Texture | null) {
-    const aniso = renderer.capabilities.getMaxAnisotropy();
+  constructor(mats: THREE.MeshStandardMaterial[]) {
     this.root.add(this.book);
     this.book.position.x = -PAGE_W / 2;
 
-    const mats = faces.map((face) => {
-      const map = new THREE.CanvasTexture(face.canvas);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = aniso;
-      map.generateMipmaps = true;
-      map.minFilter = THREE.LinearMipmapLinearFilter;
-      map.magFilter = THREE.LinearFilter;
-      const rough = new THREE.CanvasTexture(face.roughness);
-      rough.colorSpace = THREE.NoColorSpace;
-      rough.anisotropy = aniso;
-      const bump = new THREE.CanvasTexture(face.bump);
-      bump.colorSpace = THREE.NoColorSpace;
-      bump.anisotropy = aniso;
-      return new THREE.MeshStandardMaterial({
-        map,
-        bumpMap: bump,
-        bumpScale: 0.015,
-        roughnessMap: rough,
-        roughness: 1,
-        metalness: 0.02,
-        side: THREE.FrontSide,
-        envMap: envMap ?? null,
-        envMapIntensity: 0.28,
-        emissive: new THREE.Color(0x2d1a0b),
-        emissiveIntensity: 0,
-      });
-    });
     this.mats = mats;
 
     const idx: number[] = [];
@@ -157,7 +128,7 @@ export class FanzineBook {
         state: { turn: 0, vel: 0, target: 0, delay: 0, hover: 0, hoverTarget: 0, dragging: false, dirty: true },
       });
     }
-    this.buildStaples(envMap ?? null);
+    this.buildStaples();
     this.staples.add(this.outerStaples, this.innerStaples);
     this.book.add(this.staples);
     this.updateGeometry(true);
@@ -165,8 +136,8 @@ export class FanzineBook {
 
   /* ----------------------------------------------------------- staples */
 
-  private buildStaples(envMap: THREE.Texture | null): void {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.92, roughness: 0.22, envMap, envMapIntensity: 0.9 });
+  private buildStaples(): void {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.92, roughness: 0.22, envMapIntensity: 1.0 });
     const r = 0.0075;
     const half = 0.17;
     const seg = (a: THREE.Vector3, b: THREE.Vector3, g: THREE.Group): void => {

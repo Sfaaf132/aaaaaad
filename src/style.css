@@ -513,6 +513,69 @@ button {
   opacity: 0.6;
 }
 
+.fold-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 104px;
+  transform: translateX(-50%);
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.fold-pill[hidden] {
+  display: none;
+}
+
+.fold-label {
+  min-width: 250px;
+  letter-spacing: 0.03em;
+}
+
+.fold-pill input[type='range'] {
+  width: 240px;
+  accent-color: #c23a2d;
+}
+
+.fold-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--oxblood);
+  color: #f6eedc;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.reader-mode {
+  display: flex;
+  gap: 6px;
+}
+
+.reader-tabs[hidden],
+.reader-sheet-host[hidden],
+.reader-pages[hidden] {
+  display: none;
+}
+
+.reader-page.reader-sheet {
+  width: min(100%, calc((100vh - 150px) * 3072 / 2172), 1500px);
+}
+
+.reader-page.reader-sheet img {
+  aspect-ratio: 3072 / 2172;
+}
+
 @media (max-width: 900px) {
   .tool-label {
     display: none;
@@ -553,6 +616,35 @@ button {
   @page {
     size: A5;
     margin: 0;
+  }
+
+  @page sheet {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  .reader[data-mode='sheet'] .reader-page.reader-sheet {
+    page: sheet;
+    width: 297mm;
+    height: 210mm;
+  }
+
+  .reader[data-mode='sheet'] .reader-page.reader-sheet img {
+    width: 297mm;
+    height: 210mm;
+    object-fit: contain;
+  }
+
+  .reader[data-mode='sheet'] #reader-pages {
+    display: none !important;
+  }
+
+  .reader[data-mode='faces'] #reader-sheet {
+    display: none !important;
+  }
+
+  #fold-pill {
+    display: none !important;
   }
 
   html,

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Anton&family=Permanent+Marker&family=Special+Elite&family=Patrick+Hand&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Special+Elite&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@500;700&display=swap"
       rel="stylesheet"
     />
   </head>
@@ -72,14 +72,25 @@
           <button type="button" class="seg-btn active" data-view="desk">Mesa 3D</button>
           <button type="button" class="seg-btn" data-view="read">Lectura</button>
           <button type="button" class="seg-btn" data-view="inspect">Inspección 360°</button>
+          <button type="button" class="seg-btn" data-view="fold">Plegado 1 Hoja</button>
         </div>
       </footer>
+
+      <div id="fold-pill" class="fold-pill" hidden>
+        <span id="fold-label" class="fold-label">Hoja abierta · 8 caras en 1 pliego</span>
+        <input id="fold-range" type="range" min="0" max="100" value="0" aria-label="Progreso del plegado" />
+        <button id="fold-play" type="button" class="fold-btn">Animar</button>
+      </div>
 
       <section id="reader" class="reader" hidden aria-modal="true" role="dialog" aria-label="Modo lectura e impresión">
         <div class="reader-top">
           <div class="reader-title">
             <strong>MAUS: El sobreviviente</strong>
             <span>Agustín Sáez · 1° Medio · Lenguaje y Comunicación</span>
+          </div>
+          <div class="reader-mode" role="group" aria-label="Formato">
+            <button id="mode-faces" type="button" class="reader-tab active">8 Caras</button>
+            <button id="mode-sheet" type="button" class="reader-tab">Hoja Plegable (1 Hoja)</button>
           </div>
           <div id="reader-tabs" class="reader-tabs" role="tablist"></div>
           <div class="reader-actions">
@@ -88,6 +99,7 @@
           </div>
         </div>
         <div id="reader-pages" class="reader-pages"></div>
+        <div id="reader-sheet" class="reader-pages reader-sheet-host" hidden></div>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

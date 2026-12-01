@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LEAVES, PAGE_H, PAGE_W } from './FanzineBook';
 
-export type ViewMode = 'desk' | 'read' | 'inspect' | 'focus-left' | 'focus-right';
+export type ViewMode = 'desk' | 'read' | 'inspect' | 'fold' | 'focus-left' | 'focus-right';
 
 interface Pose {
   pos: THREE.Vector3;
@@ -59,11 +59,13 @@ export class CameraRig {
     const open = this.spread > 0 && this.spread < LEAVES;
     switch (mode) {
       case 'desk':
-        return { pos: new THREE.Vector3(2.3, 4.2, 4.7), target: new THREE.Vector3(-0.15, 0.15, 0.05) };
+        return { pos: new THREE.Vector3(2.95, 4.5, 5.25), target: new THREE.Vector3(0.25, 0.12, -0.05) };
       case 'read': {
         const d = this.fitDistance(open ? PAGE_W : PAGE_W / 2, PAGE_H / 2, 1.2);
         return { pos: new THREE.Vector3(0, d * 0.997, d * 0.075 + 0.14), target: new THREE.Vector3(0, 0, 0.14) };
       }
+      case 'fold':
+        return { pos: new THREE.Vector3(0.6, 6.2, 5.2), target: new THREE.Vector3(0, 0.1, 0.1) };
       case 'inspect':
         return { pos: new THREE.Vector3(-2.8, 3.9, 4.6), target: new THREE.Vector3(0, 0.75, 0) };
       case 'focus-left':
