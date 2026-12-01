@@ -5,6 +5,7 @@ import { CameraRig, ViewMode } from './CameraRig';
 import { FanzineBook, PAGE_W } from './FanzineBook';
 import { FoldableZine } from './FoldableZine';
 import { createFaceMaterials } from './faceMaterials';
+import { PostProcessing, createPostProcessing } from './postProcessing';
 import { RealAssets, loadRealAssets } from './realDeskAssets';
 
 export type LightPreset = 'lamp' | 'day';
@@ -46,11 +47,12 @@ interface LightParams {
   bg: THREE.Color;
   fogDensity: number;
   wall: THREE.Color;
+  cone: number;
 }
 
 const PRESETS: Record<LightPreset, LightParams> = {
-  lamp: { spot: 58, sun: 0, fill: 0.42, rim: 0.38, env: 0.52, exposure: 1.0, bulb: 1, bg: new THREE.Color(0x161210), fogDensity: 0.015, wall: new THREE.Color(0x5d5044) },
-  day: { spot: 10, sun: 2.0, fill: 0.55, rim: 0.3, env: 0.95, exposure: 1.05, bulb: 0.1, bg: new THREE.Color(0x7e756a), fogDensity: 0.008, wall: new THREE.Color(0xc2b8aa) },
+  lamp: { spot: 68, sun: 0, fill: 0.16, rim: 0.42, env: 0.28, exposure: 1.02, bulb: 1, bg: new THREE.Color(0x161210), fogDensity: 0.015, wall: new THREE.Color(0x5d5044), cone: 1 },
+  day: { spot: 6, sun: 2.7, fill: 0.35, rim: 0.25, env: 0.88, exposure: 1.05, bulb: 0.1, bg: new THREE.Color(0x8d8478), fogDensity: 0.006, wall: new THREE.Color(0xd4cbc0), cone: 0 },
 };
 
 function roundedShadowTexture(): THREE.CanvasTexture {
@@ -87,7 +89,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.08;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   host.appendChild(renderer.domElement);
   renderer.domElement.classList.add('scene-canvas');
@@ -100,20 +102,22 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   scene.environmentIntensity = PRESETS.lamp.env;
   scene.fog = new THREE.FogExp2(0x161210, PRESETS.lamp.fogDensity);
 
-  const camera = new THREE.PerspectiveCamera(40, host.clientWidth / host.clientHeight, 0.1, 80);
+  const camera = new THREE.PerspectiveCamera(34, host.clientWidth / host.clientHeight, 0.1, 80);
   camera.position.set(2.3, 4.2, 4.7);
 
   /* ------------------------------------------------------- real room */
   const deskMat = new THREE.MeshStandardMaterial({
     map: assets.wood.map,
     normalMap: assets.wood.normalMap,
-    normalScale: new THREE.Vector2(0.9, 0.9),
+    normalScale: new THREE.Vector2(1.15, 1.15),
     roughnessMap: assets.wood.roughnessMap,
-    roughness: 1,
+    roughness: 0.86,
     metalness: 0,
+    color: 0xc2ab94,
+    envMapIntensity: 0.9,
   });
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(28, 0.36, 9.6), deskMat);
-  desk.position.set(0, -0.18, 0.95);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(28, 0.34, 9.2), deskMat);
+  desk.position.set(0, -0.17, 1.35);
   desk.receiveShadow = true;
   scene.add(desk);
 
@@ -124,41 +128,42 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     roughness: 1,
     color: PRESETS.lamp.wall.getHex(),
   });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 16), wallMat);
-  wall.position.set(0, 8, -6.0);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 24), wallMat);
+  wall.position.set(0, 6, -5.1);
   wall.receiveShadow = true;
   scene.add(wall);
   const baseboard = new THREE.Mesh(new THREE.BoxGeometry(34, 0.5, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2818, roughness: 0.55 }));
-  baseboard.position.set(0, 0.25, -5.93);
+  baseboard.position.set(0, -3.2, -5.03);
   baseboard.castShadow = baseboard.receiveShadow = true;
   scene.add(baseboard);
-  const bounce = new THREE.PointLight(0xffb870, 30, 0, 2);
-  bounce.position.set(-3.6, 3.4, -4.9);
+  const bounce = new THREE.PointLight(0xffa95a, 22, 0, 2);
+  bounce.position.set(-3.0, 3.2, -4.3);
   scene.add(bounce);
 
   scene.add(assets.props);
 
   /* ---------------------------------------------------------- lights */
-  const spot = new THREE.SpotLight(0xffe1b5, PRESETS.lamp.spot, 0, 0.72, 0.92, 2);
+  const aim = new THREE.Vector3(0.05, 0, 0.15);
+  const spot = new THREE.SpotLight(0xffd699, PRESETS.lamp.spot, 0, 0.72, 0.96, 1.7);
   spot.position.copy(assets.lampHead);
-  spot.target.position.set(0, 0, 0.1);
+  spot.target.position.copy(aim);
   spot.castShadow = true;
   spot.shadow.mapSize.set(2048, 2048);
-  spot.shadow.camera.near = 1.5;
-  spot.shadow.camera.far = 18;
-  spot.shadow.bias = -0.0004;
-  spot.shadow.normalBias = 0.02;
-  spot.shadow.radius = 4;
+  spot.shadow.camera.near = 0.8;
+  spot.shadow.camera.far = 13;
+  spot.shadow.bias = -0.00018;
+  spot.shadow.normalBias = 0.012;
+  spot.shadow.radius = 3.5;
   scene.add(spot, spot.target);
 
   const fill = new THREE.DirectionalLight(0xdfe6ee, PRESETS.lamp.fill);
   fill.position.set(6, 4, 3.5);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffc48a, PRESETS.lamp.rim);
-  rim.position.set(-2, 2.5, -6);
+  const rim = new THREE.DirectionalLight(0x8db4e8, PRESETS.lamp.rim);
+  rim.position.set(4.5, 3.2, -3.5);
   scene.add(rim);
   const sun = new THREE.DirectionalLight(0xfff3dd, 0);
-  sun.position.set(4, 8, 3);
+  sun.position.set(-5, 7, 2.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera;
@@ -171,6 +176,38 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   scene.add(sun);
+
+  const coneLen = assets.lampHead.distanceTo(aim);
+  const coneMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uAlpha: { value: 0.055 }, uColor: { value: new THREE.Color(0xffcf88) } },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying float vT;
+      void main() {
+        vN = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vV = normalize(-mv.xyz);
+        vT = position.y / 3.6 + 0.5;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float uAlpha; uniform vec3 uColor;
+      varying vec3 vN; varying vec3 vV; varying float vT;
+      void main() {
+        float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+        float fade = smoothstep(0.0, 0.35, vT) * (0.45 + 0.55 * vT);
+        gl_FragColor = vec4(uColor, uAlpha * f * fade);
+      }`,
+  });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.6, 32, 1, true), coneMat);
+  cone.scale.set(1.35, coneLen / 3.6, 1.35);
+  cone.position.copy(assets.lampHead).add(aim).multiplyScalar(0.5);
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), assets.lampHead.clone().sub(aim).normalize());
+  cone.renderOrder = 5;
+  scene.add(cone);
 
   const DUST = 140;
   const dustGeo = new THREE.BufferGeometry();
@@ -212,6 +249,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   /* ------------------------------------------------------- light state */
   let preset: LightPreset = 'lamp';
   const cur: LightParams = { ...PRESETS.lamp, bg: PRESETS.lamp.bg.clone(), wall: PRESETS.lamp.wall.clone() };
+  const post: PostProcessing = createPostProcessing(renderer, scene, camera, host.clientWidth, host.clientHeight);
   const applyLight = (p: LightParams): void => {
     spot.intensity = p.spot;
     sun.intensity = p.sun;
@@ -227,7 +265,9 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     const fog = scene.fog as THREE.FogExp2;
     fog.color.copy(p.bg);
     fog.density = p.fogDensity;
-    for (const m of assets.lampBulbMaterials) if (m.name.endsWith('_light')) m.emissiveIntensity = 3.2 * p.bulb;
+    for (const m of assets.lampBulbMaterials) if (m.name.endsWith('_light')) m.emissiveIntensity = 4.0 * p.bulb;
+    coneMat.uniforms.uAlpha.value = 0.055 * p.cone;
+    cone.visible = p.cone > 0.01;
   };
   applyLight(cur);
 
@@ -446,7 +486,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     book.setInspect(mode === 'inspect');
     if (instant) {
       book.snapInspect(mode === 'inspect');
-      propsT = fold ? 1 : 0;
+      propsT = fold ? 1 : mode === 'read' || mode.startsWith('focus') ? 0.1 : 0;
       assets.setPropsOffset(propsT);
     }
     cb.onViewChange?.(rig.mode);
@@ -456,6 +496,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     const w = host.clientWidth;
     const h = host.clientHeight;
     renderer.setSize(w, h);
+    post.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     rig.refresh();
@@ -474,15 +515,17 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     const base = PRESETS[preset];
     const reading = rig.mode === 'read' || rig.mode === 'fold' || rig.isFocus;
     readMix = lerpN(readMix, reading ? 1 : 0, 1 - Math.exp(-dt * 3));
+    const lampMode = preset === 'lamp';
     const tgt: LightParams = {
       ...base,
-      spot: base.spot * (1 - 0.55 * readMix),
-      fill: base.fill * (1 + 0.5 * readMix),
-      env: base.env * (1 + 0.25 * readMix),
+      spot: lampMode ? lerpN(base.spot, 48, readMix) : base.spot,
+      fill: lampMode ? lerpN(base.fill, 0.48, readMix) : base.fill,
+      env: lampMode ? lerpN(base.env, 0.56, readMix) : base.env,
+      cone: base.cone * (1 - readMix),
     };
     const k = 1 - Math.exp(-dt * 4);
     dustMat.opacity = 0.12 * (1 - readMix);
-    const foldTarget = rig.mode === 'fold' ? 1 : 0;
+    const foldTarget = rig.mode === 'fold' ? 1 : reading ? 0.1 : 0;
     if (Math.abs(foldTarget - propsT) > 0.001) {
       propsT += (foldTarget - propsT) * Math.min(1, dt * 3);
       assets.setPropsOffset(propsT);
@@ -499,10 +542,12 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     cur.env = lerpN(cur.env, tgt.env, k);
     cur.exposure = lerpN(cur.exposure, tgt.exposure, k);
     cur.bulb = lerpN(cur.bulb, tgt.bulb, k);
+    cur.cone = lerpN(cur.cone, tgt.cone, k);
     cur.fogDensity = lerpN(cur.fogDensity, tgt.fogDensity, k);
     cur.bg.lerp(tgt.bg, k);
     cur.wall.lerp(tgt.wall, k);
     applyLight(cur);
+    post.setParams({ vignette: lerpN(0.28, 0.05, readMix), grain: lerpN(0.011, 0.004, readMix), bloom: lerpN(0.2, 0.03, readMix) });
     book.update(dt);
     rig.update(dt);
     for (let i = 0; i < DUST; i++) {
@@ -518,7 +563,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     (dustGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
   };
   const render = (): void => {
-    renderer.render(scene, camera);
+    post.render(1 / 60);
   };
   const loop = (): void => {
     requestAnimationFrame(loop);

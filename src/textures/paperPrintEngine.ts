@@ -60,7 +60,7 @@ function tile(c: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: 
 export function drawRealPaperSheet(S: PrintSurface, variant: 'cover' | 'interior', spineLeft: boolean): void {
   const { ctx: c, rnd: r, W, H } = S;
   const cover = variant === 'cover';
-  c.fillStyle = cover ? '#171513' : '#ede6d8';
+  c.fillStyle = cover ? '#141210' : '#ede6d8';
   c.fillRect(0, 0, W, H);
   const cotton = S.imgs['paper-cotton'];
   if (cover) tile(c, cotton, W, H, 1.5, 'overlay', 0.4);
@@ -195,6 +195,9 @@ export interface PlateOpts {
   tape?: boolean;
   captionColor?: string;
   captionAlign?: CanvasTextAlign;
+  margin?: number;
+  borderColor?: string;
+  flat?: boolean;
 }
 
 export interface PlateResult {
@@ -207,30 +210,33 @@ export interface PlateResult {
 
 const MARGIN = 9;
 
-/** Museum plate: warm print margin, graded image, hairline border and a Plex Mono figure caption. h = 0 follows the crop aspect. */
+/** Museum plate: warm print margin (or a bare ink border when margin = 0), graded image and a Plex Mono figure caption. h = 0 follows the crop aspect. */
 export function drawArchivalPlate(S: PrintSurface, id: ImageId, x: number, y: number, w: number, h: number, o: PlateOpts = {}): PlateResult {
   const img = S.imgs[id];
   const c = S.ctx;
+  const m = o.margin ?? MARGIN;
   const cr = o.crop ?? { sx: 0, sy: 0, sw: 1, sh: 1 };
   const aspect = img.width ? (cr.sw * img.width) / (cr.sh * img.height) : 1.3;
-  const iw = w - 2 * MARGIN;
-  const ih = h > 0 ? h - 2 * MARGIN : iw / aspect;
-  const oh = ih + 2 * MARGIN;
+  const iw = w - 2 * m;
+  const ih = h > 0 ? h - 2 * m : iw / aspect;
+  const oh = ih + 2 * m;
   const graded = gradeImage(img, o.crop, iw, ih, o.grade ?? 'raw', S.rnd);
   const ang = o.angle ?? 0;
   c.save();
   c.translate(x + w / 2, y + oh / 2);
   c.rotate(ang);
-  c.shadowColor = 'rgba(20,14,8,0.22)';
-  c.shadowBlur = 12;
-  c.shadowOffsetY = 4;
-  c.fillStyle = '#f3eee1';
+  if (!o.flat) {
+    c.shadowColor = 'rgba(20,14,8,0.22)';
+    c.shadowBlur = 12;
+    c.shadowOffsetY = 4;
+  }
+  c.fillStyle = m > 0 ? '#f3eee1' : '#000';
   c.fillRect(-w / 2, -oh / 2, w, oh);
   c.shadowColor = 'transparent';
-  c.drawImage(graded, -w / 2 + MARGIN, -oh / 2 + MARGIN, iw, ih);
-  c.strokeStyle = 'rgba(24,20,16,0.55)';
-  c.lineWidth = 1.2;
-  c.strokeRect(-w / 2 + MARGIN, -oh / 2 + MARGIN, iw, ih);
+  c.drawImage(graded, -w / 2 + m, -oh / 2 + m, iw, ih);
+  c.strokeStyle = o.borderColor ?? (m > 0 ? 'rgba(24,20,16,0.55)' : 'rgba(22,19,17,0.95)');
+  c.lineWidth = m > 0 ? 1.2 : 2.5;
+  c.strokeRect(-w / 2 + m, -oh / 2 + m, iw, ih);
   c.restore();
   if (o.tape) queueTape(S, x + w / 2, y + 2, 110, 34, ang * 2 + 0.05);
   let bottom = y + oh;
@@ -248,7 +254,60 @@ export function drawArchivalPlate(S: PrintSurface, id: ImageId, x: number, y: nu
     bottom = y + oh + 12 + lines.length * 25;
     c.restore();
   }
-  return { ix: x + MARGIN, iy: y + MARGIN, iw, ih, bottom };
+  return { ix: x + m, iy: y + m, iw, ih, bottom };
+}
+
+/** Aspect-preserved artwork centred on cx whose four edges feather into the page colour. */
+export function drawFeatheredArt(S: PrintSurface, id: ImageId, cx: number, y: number, h: number, crop: Crop, grade: Grade, fadeColor: string, fade: number): void {
+  const img = S.imgs[id];
+  const aspect = img.width ? (crop.sw * img.width) / (crop.sh * img.height) : 1;
+  const w = h * aspect;
+  const x = cx - w / 2;
+  const c = S.ctx;
+  c.drawImage(gradeImage(img, crop, w, h, grade, S.rnd), x, y, w, h);
+  const edge = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number): void => {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, `rgba(${fadeColor},1)`);
+    g.addColorStop(1, `rgba(${fadeColor},0)`);
+    c.fillStyle = g;
+    c.fillRect(rx, ry, rw, rh);
+  };
+  edge(x - 2, 0, x + fade, 0, x - 2, y, fade + 2, h);
+  edge(x + w + 2, 0, x + w - fade, 0, x + w - fade, y, fade + 2, h);
+  edge(0, y - 2, 0, y + fade * 1.3, x - 2, y - 2, w + 4, fade * 1.3 + 2);
+  edge(0, y + h + 2, 0, y + h - fade * 1.4, x - 2, y + h - fade * 1.4, w + 4, fade * 1.4 + 2);
+}
+
+export interface BleedOpts {
+  crop?: Crop;
+  grade?: Grade;
+  fadeColor?: string;
+  fadeTop?: number;
+  fadeBottom?: number;
+  fadeTopAlpha?: number;
+  fadeBottomAlpha?: number;
+}
+
+/** Edge-to-edge artwork (cover-fit) with optional feathered dark gradients along the top and bottom. */
+export function drawFullBleed(S: PrintSurface, id: ImageId, x: number, y: number, w: number, h: number, o: BleedOpts = {}): void {
+  const c = S.ctx;
+  const graded = gradeImage(S.imgs[id], o.crop, w, h, o.grade ?? 'raw', S.rnd);
+  c.drawImage(graded, x, y, w, h);
+  const col = o.fadeColor ?? '20,18,16';
+  if (o.fadeTop) {
+    const g = c.createLinearGradient(0, y, 0, y + o.fadeTop);
+    g.addColorStop(0, `rgba(${col},${o.fadeTopAlpha ?? 1})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g;
+    c.fillRect(x, y, w, o.fadeTop);
+  }
+  if (o.fadeBottom) {
+    const g = c.createLinearGradient(0, y + h, 0, y + h - o.fadeBottom);
+    g.addColorStop(0, `rgba(${col},${o.fadeBottomAlpha ?? 1})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g;
+    c.fillRect(x, y + h - o.fadeBottom, w, o.fadeBottom);
+  }
 }
 
 /** Single delicate translucent archival tape tab (drawn at the very end so its gloss lands in the roughness map). */

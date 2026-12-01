@@ -166,14 +166,13 @@ export async function loadRealAssets(renderer: THREE.WebGLRenderer): Promise<Rea
   paperNormal.anisotropy = aniso;
 
   const gl = new GLTFLoader();
-  const [lampEnv, dayEnv, lamp, cassette, notebook, tape, magnifier] = await Promise.all([
+  const [lampEnv, dayEnv, lamp, cassette, notebook, magnifier] = await Promise.all([
     env('comfy_cafe_1k.hdr'),
     env('brown_photostudio_02_1k.hdr'),
-    loadRealModel(gl, aniso, { name: 'desk_lamp_arm_01', scale: 5.6, seatAtOriginY: true, noShadow: true }),
-    loadRealModel(gl, aniso, { name: 'portable_cassette_player', scale: 11.8, rotX: -Math.PI / 2, drop: ['portable_cassette_player_casette'] }),
-    loadRealModel(gl, aniso, { name: 'binder_notebook', scale: 10.5, hide: ['binder_notebook_closed'] }),
-    loadRealModel(gl, aniso, { name: 'medical_tape', scale: 13.5 }),
-    loadRealModel(gl, aniso, { name: 'magnifying_glass_01', scale: 7.8, rotX: -Math.PI / 2 }),
+    loadRealModel(gl, aniso, { name: 'desk_lamp_arm_01', scale: 4.35, seatAtOriginY: true, noShadow: true }),
+    loadRealModel(gl, aniso, { name: 'portable_cassette_player', scale: 10.2, rotX: -Math.PI / 2, drop: ['portable_cassette_player_casette'] }),
+    loadRealModel(gl, aniso, { name: 'binder_notebook', scale: 7.2, hide: ['binder_notebook_closed'] }),
+    loadRealModel(gl, aniso, { name: 'magnifying_glass_01', scale: 5.8, rotX: -Math.PI / 2 }),
   ]);
   pmrem.dispose();
 
@@ -185,13 +184,12 @@ export async function loadRealAssets(renderer: THREE.WebGLRenderer): Promise<Rea
     props.add(g);
     sideProps.push({ group: g, base: g.position.clone(), dir: x < 0 ? -1 : 1 });
   };
-  lamp.position.set(-2.85, 0, -3.85);
-  lamp.rotation.y = Math.PI + 0.38;
+  lamp.position.set(-2.55, 0, -3.25);
+  lamp.rotation.y = Math.PI + 0.52;
   props.add(lamp);
-  put(cassette, 3.55, -1.2, -0.35);
-  put(notebook, -4.35, 0.85, 0.22);
-  put(tape, 3.15, 0.95, 0.4);
-  put(magnifier, 3.45, 1.95, -0.55);
+  put(cassette, 3.58, -0.8, -0.38);
+  put(notebook, -3.95, 0.3, 0.24);
+  put(magnifier, 2.68, 0.95, -0.92);
 
   const lampBulbMaterials: THREE.MeshStandardMaterial[] = [];
   const lampHead = new THREE.Vector3(-3.1, 4.9, -1.1);

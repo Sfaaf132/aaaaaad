@@ -59,7 +59,7 @@ export class CameraRig {
     const open = this.spread > 0 && this.spread < LEAVES;
     switch (mode) {
       case 'desk':
-        return { pos: new THREE.Vector3(2.95, 4.5, 5.25), target: new THREE.Vector3(0.25, 0.12, -0.05) };
+        return { pos: new THREE.Vector3(1.85, 4.45, 6.5), target: new THREE.Vector3(-0.16, 1.1, -0.3) };
       case 'read': {
         const d = this.fitDistance(open ? PAGE_W : PAGE_W / 2, PAGE_H / 2, 1.2);
         return { pos: new THREE.Vector3(0, d * 0.997, d * 0.075 + 0.14), target: new THREE.Vector3(0, 0, 0.14) };

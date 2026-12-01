@@ -612,6 +612,88 @@ button {
   }
 }
 
+/* ---------------------------------------------------- gallery glass HUD */
+
+.badge,
+.tool,
+.dock,
+.fold-pill,
+.help,
+.hint {
+  background: rgba(14, 13, 12, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 248, 238, 0.13);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  color: #f2ece2;
+}
+
+.badge {
+  border-left: 3px solid #b8261e;
+  border-radius: 10px;
+}
+
+.tool {
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+}
+
+.tool:hover {
+  background: rgba(30, 28, 26, 0.86);
+  border-color: rgba(255, 248, 238, 0.28);
+}
+
+.tool[aria-pressed='true'] {
+  background: #f2ece2;
+  color: #141210;
+  border-color: #f2ece2;
+}
+
+.dock-btn,
+.fold-btn {
+  color: #f2ece2;
+  border: 1px solid rgba(255, 248, 238, 0.16);
+  background: rgba(255, 248, 238, 0.06);
+}
+
+.dock-btn:hover:not(:disabled) {
+  background: rgba(255, 248, 238, 0.16);
+}
+
+.dock-btn:disabled {
+  opacity: 0.42;
+}
+
+.fold-btn {
+  background: #b8261e;
+  border-color: transparent;
+}
+
+.seg {
+  background: rgba(0, 0, 0, 0.38);
+}
+
+.seg-btn {
+  color: #f2ece2;
+  opacity: 0.8;
+}
+
+.seg-btn.active {
+  background: #f2ece2;
+  color: #141210;
+  opacity: 1;
+}
+
+.dot.active {
+  background: #f2ece2;
+  border-color: #f2ece2;
+  box-shadow: 0 0 0 3px rgba(184, 38, 30, 0.75);
+}
+
+.spread-label,
+.fold-label {
+  color: #f2ece2;
+}
+
 @media print {
   @page {
     size: A5;

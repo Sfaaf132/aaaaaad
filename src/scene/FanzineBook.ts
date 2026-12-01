@@ -35,12 +35,23 @@ interface Leaf {
   pos: Float32Array;
   nrm: Float32Array;
   state: LeafState;
+  edge: THREE.Mesh;
+  edgePos: Float32Array;
 }
 
 const smoothstep = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+const PERIM: number[] = (() => {
+  const out: number[] = [];
+  const W1 = SEG_X + 1;
+  for (let k = 0; k <= SEG_X; k++) out.push(k);
+  for (let j = 1; j <= SEG_Z; j++) out.push(j * W1 + SEG_X);
+  for (let k = SEG_X - 1; k >= 0; k--) out.push(SEG_Z * W1 + k);
+  return out;
+})();
 
 export class FanzineBook {
   readonly root = new THREE.Group();
@@ -66,6 +77,7 @@ export class FanzineBook {
     this.book.position.x = -PAGE_W / 2;
 
     this.mats = mats;
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xdcd3c0, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
 
     const idx: number[] = [];
     const idxBack: number[] = [];
@@ -114,8 +126,18 @@ export class FanzineBook {
         m.frustumCulled = false;
         m.userData.leaf = i;
       }
+      const N = PERIM.length;
+      const edgeGeo = new THREE.BufferGeometry();
+      const edgePos = new Float32Array(N * 2 * 3);
+      edgeGeo.setAttribute('position', new THREE.BufferAttribute(edgePos, 3));
+      const edgeIdx: number[] = [];
+      for (let n = 0; n < N - 1; n++) edgeIdx.push(n, n + 1, N + n + 1, n, N + n + 1, N + n);
+      edgeGeo.setIndex(edgeIdx);
+      const edge = new THREE.Mesh(edgeGeo, edgeMat);
+      edge.frustumCulled = false;
+      edge.receiveShadow = true;
       const group = new THREE.Group();
-      group.add(front, back);
+      group.add(front, back, edge);
       this.book.add(group);
       this.leaves.push({
         group,
@@ -126,6 +148,8 @@ export class FanzineBook {
         pos,
         nrm,
         state: { turn: 0, vel: 0, target: 0, delay: 0, hover: 0, hoverTarget: 0, dragging: false, dirty: true },
+        edge,
+        edgePos,
       });
     }
     this.buildStaples();
@@ -155,7 +179,7 @@ export class FanzineBook {
       g.add(s);
     };
     for (const z0 of [-PAGE_H * 0.25, PAGE_H * 0.25]) {
-      const yBot = -0.02;
+      const yBot = -0.028;
       const yLeg = -0.004;
       const yIn = 0.004;
       const A = new THREE.Vector3(0, yBot, z0 - half);
@@ -174,6 +198,11 @@ export class FanzineBook {
       seg(B3, B4, this.innerStaples);
       [A3, B3, A4, B4].forEach((p) => ball(p, this.innerStaples));
     }
+    const spineGeo = new THREE.CylinderGeometry(0.0215, 0.0215, PAGE_H * 0.996, 20, 1, true, -Math.PI / 2, Math.PI);
+    spineGeo.rotateX(Math.PI / 2);
+    const spine = new THREE.Mesh(spineGeo, new THREE.MeshStandardMaterial({ color: 0x26221e, roughness: 0.9, side: THREE.DoubleSide }));
+    spine.receiveShadow = true;
+    this.outerStaples.add(spine);
     this.staples.position.set(0, HINGE_Y, 0);
   }
 
@@ -278,6 +307,19 @@ export class FanzineBook {
       bn.array[n] = -nrm[n];
     }
     fp.needsUpdate = bp.needsUpdate = fn.needsUpdate = bn.needsUpdate = true;
+    const N = PERIM.length;
+    for (let n = 0; n < N; n++) {
+      const vi = PERIM[n] * 3;
+      L.edgePos[n * 3] = fp.array[vi];
+      L.edgePos[n * 3 + 1] = fp.array[vi + 1];
+      L.edgePos[n * 3 + 2] = fp.array[vi + 2];
+      L.edgePos[(N + n) * 3] = bp.array[vi];
+      L.edgePos[(N + n) * 3 + 1] = bp.array[vi + 1];
+      L.edgePos[(N + n) * 3 + 2] = bp.array[vi + 2];
+    }
+    (L.edge.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    L.edge.geometry.computeVertexNormals();
+    L.edge.geometry.computeBoundingSphere();
     L.frontGeo.computeBoundingSphere();
     L.backGeo.computeBoundingSphere();
     st.dirty = false;
