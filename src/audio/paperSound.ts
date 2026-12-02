@@ -33,6 +33,120 @@ export class PaperSound {
     }
   }
 
+  private cassette: { stop: () => void } | null = null;
+
+  get cassettePlaying(): boolean {
+    return this.cassette !== null;
+  }
+
+  private burst(ctx: AudioContext, t: number, dur: number, type: BiquadFilterType, freq: number, peak: number, q = 0.8): void {
+    if (!this.noise) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(peak, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(ctx.destination);
+    src.start(t, Math.random() * 0.4, dur + 0.02);
+  }
+
+  private ping(ctx: AudioContext, t: number, freq: number, dur: number, peak: number): void {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(peak, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  playSwitch(force = false): void {
+    if (!this.enabled && !force) return;
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.burst(ctx, t, 0.03, 'highpass', 2500, 0.22);
+    this.burst(ctx, t + 0.07, 0.04, 'bandpass', 1800, 0.18, 2);
+    this.ping(ctx, t + 0.07, 3200, 0.05, 0.03);
+  }
+
+  playPlace(kind: 'wood' | 'metal' | 'ceramic' | 'paper' | 'cassette'): void {
+    if (!this.enabled) return;
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (kind === 'wood') this.burst(ctx, t, 0.12, 'lowpass', 520, 0.3);
+    else if (kind === 'metal') {
+      this.burst(ctx, t, 0.05, 'bandpass', 2600, 0.16, 2);
+      this.ping(ctx, t, 2100, 0.25, 0.05);
+    } else if (kind === 'ceramic') {
+      this.burst(ctx, t, 0.04, 'highpass', 3000, 0.12);
+      this.ping(ctx, t, 1750, 0.3, 0.07);
+      this.ping(ctx, t, 2650, 0.18, 0.03);
+    } else if (kind === 'paper') this.burst(ctx, t, 0.09, 'highpass', 1800, 0.07);
+    else {
+      this.burst(ctx, t, 0.08, 'lowpass', 420, 0.3);
+      this.burst(ctx, t + 0.01, 0.03, 'highpass', 2200, 0.12);
+    }
+  }
+
+  setCassettePlaying(on: boolean): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.burst(ctx, t, 0.09, 'lowpass', 600, 0.34);
+    this.burst(ctx, t + 0.005, 0.03, 'highpass', 2400, 0.14);
+    if (!on) {
+      this.cassette?.stop();
+      this.cassette = null;
+      return;
+    }
+    if (this.cassette || !this.noise) return;
+    const hiss = ctx.createBufferSource();
+    hiss.buffer = this.noise;
+    hiss.loop = true;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 3200;
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(0.0001, t);
+    hg.gain.exponentialRampToValueAtTime(0.045, t + 0.4);
+    hiss.connect(hp).connect(hg).connect(ctx.destination);
+    hiss.start(t);
+    const hum = ctx.createOscillator();
+    hum.type = 'sine';
+    hum.frequency.value = 58;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.35;
+    const lg = ctx.createGain();
+    lg.gain.value = 1.5;
+    lfo.connect(lg).connect(hum.frequency);
+    const mg = ctx.createGain();
+    mg.gain.setValueAtTime(0.0001, t);
+    mg.gain.exponentialRampToValueAtTime(0.05, t + 0.5);
+    hum.connect(mg).connect(ctx.destination);
+    hum.start(t);
+    lfo.start(t);
+    this.cassette = {
+      stop: () => {
+        const e = ctx.currentTime;
+        hg.gain.cancelScheduledValues(e);
+        mg.gain.cancelScheduledValues(e);
+        hg.gain.setTargetAtTime(0.0001, e, 0.08);
+        mg.gain.setTargetAtTime(0.0001, e, 0.08);
+        hiss.stop(e + 0.5);
+        hum.stop(e + 0.5);
+        lfo.stop(e + 0.5);
+      },
+    };
+  }
+
   rustle(intensity = 1): void {
     if (!this.enabled) return;
     const now = performance.now();
