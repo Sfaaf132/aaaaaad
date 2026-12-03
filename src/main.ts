@@ -306,7 +306,8 @@ async function boot(): Promise<void> {
   const openReader = (open: boolean): void => {
     if (open) {
       if (reader.hidden) {
-        lastFocusBeforeReader = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const active = document.activeElement;
+        lastFocusBeforeReader = active instanceof HTMLElement && active !== document.body ? active : null;
       }
       buildReader();
     }
