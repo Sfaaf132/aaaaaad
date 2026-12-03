@@ -6,11 +6,13 @@ import type { PBRSet } from './realDeskAssets';
 const BASE = import.meta.env.BASE_URL;
 
 export const BLOTTER = { w: 5.55, d: 3.68, cx: 0, cz: 0.05, h: 0.012 };
+export const DESK_TOP = { w: 18, d: 8.8, cz: 0.85 };
 
 export interface StudyEnvironment {
   root: THREE.Group;
-  deskMat: THREE.MeshStandardMaterial;
   wallMat: THREE.MeshStandardMaterial;
+  books?: THREE.Group;
+  photos: THREE.Group[];
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -181,8 +183,8 @@ export async function buildStudyEnvironment(wood: PBRSet, plaster: PBRSet, aniso
   const walnut = new THREE.MeshStandardMaterial({ map: wood.map, normalMap: wood.normalMap, roughnessMap: wood.roughnessMap, roughness: 0.7, color: 0x6a4a34 });
 
   /* ------------------------------------------------------------ desk */
-  const top = new THREE.Mesh(new THREE.BoxGeometry(18, 0.32, 8.8), deskMat);
-  top.position.set(0, -0.16, 0.85);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(DESK_TOP.w, 0.32, DESK_TOP.d), deskMat);
+  top.position.set(0, -0.16, DESK_TOP.cz);
   top.receiveShadow = true;
   root.add(top);
   root.add(box(18.3, 0.12, 0.16, walnut, 0, -0.06, 5.33, false));
@@ -267,6 +269,27 @@ export async function buildStudyEnvironment(wood: PBRSet, plaster: PBRSet, aniso
   );
   board.add(yarn);
 
+  const photos = [
+    { file: 'sosnowiec-ghetto.jpg', aspect: 941 / 650, x: -1.65, angle: -0.18 },
+    { file: 'auschwitz-tracks.jpg', aspect: 1280 / 853, x: -0.55, angle: 0.12 },
+  ].map(({ file, aspect, x, angle }) => {
+    const w = 0.83;
+    const h = w / aspect;
+    const map = tl.load(`${BASE}images/${file}`);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = aniso;
+    const photo = new THREE.Group();
+    photo.position.set(x, 0, -2.35);
+    photo.rotation.y = angle;
+    const card = box(w + 0.09, 0.018, h + 0.09, std(0xf0e4cb, 0.86), 0, 0.009, 0);
+    const image = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.76 }));
+    image.rotation.x = -Math.PI / 2;
+    image.position.y = 0.019;
+    image.receiveShadow = true;
+    photo.add(card, image);
+    return photo;
+  });
+
   /* ------------------------------------------------------- shelf + books */
   const shelf = new THREE.Group();
   shelf.position.set(4.65, 2.65, -4.25);
@@ -277,6 +300,7 @@ export async function buildStudyEnvironment(wood: PBRSet, plaster: PBRSet, aniso
   }
   root.add(shelf);
 
+  let stack: THREE.Group | undefined;
   try {
     const gltf = await new GLTFLoader().loadAsync(`${BASE}assets3d/models/book_encyclopedia_set_01/book_encyclopedia_set_01.gltf`);
     const books: THREE.Object3D[] = [];
@@ -318,17 +342,20 @@ export async function buildStudyEnvironment(wood: PBRSet, plaster: PBRSet, aniso
     };
     flat(6, 0.9, 0.04 + 0.14);
     flat(7, 0.95, 0.04 + 0.3);
-    const stack = new THREE.Group();
-    stack.position.set(4.65, 0, -2.65);
+    stack = new THREE.Group();
+    stack.position.set(3.35, 0, -2.55);
+    let height = 0;
     [8, 9, 10].forEach((idx, i) => {
       const b = mk(idx);
       b.rotation.set(0, 0.35 - i * 0.28, Math.PI / 2);
-      b.position.set(0, 0.002 + i * 0.145 + 0.14, 0);
-      stack.add(b);
+      const bounds = new THREE.Box3().setFromObject(b);
+      const center = bounds.getCenter(new THREE.Vector3());
+      b.position.set(-center.x, height - bounds.min.y, -center.z);
+      height += bounds.max.y - bounds.min.y;
+      stack?.add(b);
     });
-    root.add(stack);
   } catch {
-    /* books are decorative */
+    stack = undefined;
   }
-  return { root, deskMat, wallMat };
+  return { root, wallMat, books: stack, photos };
 }

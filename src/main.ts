@@ -351,6 +351,10 @@ async function boot(): Promise<void> {
       case 'R':
         openReader(true);
         break;
+      case 'e':
+      case 'E':
+        if (e.repeat || !api.useDeskProp()) return;
+        break;
       default:
         return;
     }

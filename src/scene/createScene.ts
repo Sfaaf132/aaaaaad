@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { PaperSound } from '../audio/paperSound';
 import type { RenderedFace } from '../textures/renderPageCanvas';
 import { CameraRig, ViewMode } from './CameraRig';
+import { DeskInteraction } from './DeskInteraction';
 import { FanzineBook, PAGE_W } from './FanzineBook';
 import { FoldableZine } from './FoldableZine';
 import { createFaceMaterials } from './faceMaterials';
 import { PostProcessing, createPostProcessing } from './postProcessing';
 import { RealAssets, loadRealAssets } from './realDeskAssets';
+import { BLOTTER, buildStudyEnvironment } from './studyEnvironment';
 
 export type LightPreset = 'lamp' | 'day';
 
@@ -25,6 +27,7 @@ export interface SceneApi {
   goTo(n: number, animate?: boolean): void;
   next(): void;
   prev(): void;
+  useDeskProp(): boolean;
   setView(mode: ViewMode, instant?: boolean): void;
   setLight(preset: LightPreset, instant?: boolean): void;
   lightPreset(): LightPreset;
@@ -106,36 +109,8 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   camera.position.set(2.3, 4.2, 4.7);
 
   /* ------------------------------------------------------- real room */
-  const deskMat = new THREE.MeshStandardMaterial({
-    map: assets.wood.map,
-    normalMap: assets.wood.normalMap,
-    normalScale: new THREE.Vector2(1.15, 1.15),
-    roughnessMap: assets.wood.roughnessMap,
-    roughness: 0.86,
-    metalness: 0,
-    color: 0xc2ab94,
-    envMapIntensity: 0.9,
-  });
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(28, 0.34, 9.2), deskMat);
-  desk.position.set(0, -0.17, 1.35);
-  desk.receiveShadow = true;
-  scene.add(desk);
-
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: assets.plaster.map,
-    normalMap: assets.plaster.normalMap,
-    roughnessMap: assets.plaster.roughnessMap,
-    roughness: 1,
-    color: PRESETS.lamp.wall.getHex(),
-  });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 24), wallMat);
-  wall.position.set(0, 6, -5.1);
-  wall.receiveShadow = true;
-  scene.add(wall);
-  const baseboard = new THREE.Mesh(new THREE.BoxGeometry(34, 0.5, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2818, roughness: 0.55 }));
-  baseboard.position.set(0, -3.2, -5.03);
-  baseboard.castShadow = baseboard.receiveShadow = true;
-  scene.add(baseboard);
+  const study = await buildStudyEnvironment(assets.wood, assets.plaster, renderer.capabilities.getMaxAnisotropy());
+  scene.add(study.root);
   const bounce = new THREE.PointLight(0xffa95a, 22, 0, 2);
   bounce.position.set(-3.0, 3.2, -4.3);
   scene.add(bounce);
@@ -232,6 +207,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   scene.add(book.root);
   book.setSpread(0, false);
   const zine = new FoldableZine(faceMats, assets.paperNormal);
+  zine.root.position.y += BLOTTER.h;
   zine.root.visible = false;
   scene.add(zine.root);
 
@@ -240,11 +216,18 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     new THREE.MeshBasicMaterial({ map: roundedShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 }),
   );
   bookShadow.rotation.x = -Math.PI / 2;
-  bookShadow.position.y = 0.0018;
+  bookShadow.position.y = BLOTTER.h + 0.0018;
   scene.add(bookShadow);
 
   const rig = new CameraRig(camera, renderer.domElement);
   const sound = new PaperSound();
+  const desk = new DeskInteraction(sound);
+  desk.register(assets.spectacles, 'metal', { lift: 0.72, tilt: [0.48, 0, 0], towardCamera: 0.45 });
+  desk.register(assets.cup, 'ceramic', { lift: 0.63, tilt: [0.26, 0, -0.56] });
+  desk.register(assets.clipboard, 'wood', { lift: 0.77, tilt: [0.88, 0, 0] });
+  if (study.books) desk.register(study.books, 'paper', { lift: 0.14, tilt: [0, 0.22, 0], slide: [0.55, 0] });
+  for (const photo of study.photos) desk.register(photo, 'paper', { lift: 0.53, tilt: [Math.PI, 0, 0] });
+  scene.add(desk.root);
 
   /* ------------------------------------------------------- light state */
   let preset: LightPreset = 'lamp';
@@ -258,7 +241,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     scene.environmentIntensity = p.env;
     renderer.toneMappingExposure = p.exposure;
     (scene.background as THREE.Color).copy(p.bg);
-    wallMat.color.copy(p.wall);
+    study.wallMat.color.copy(p.wall);
     const dayT = Math.min(1, Math.max(0, (0.015 - p.fogDensity) / 0.007));
     bounce.intensity = 30 * (1 - dayT) + 4 * dayT;
     book.setTranslucency(1 - 0.7 * dayT);
@@ -306,13 +289,14 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   interface Hit {
     leaf: number;
     local: THREE.Vector3;
+    distance: number;
   }
-  const pick = (e: PointerEvent | MouseEvent): Hit | null => {
-    setNdc(e);
+  const pickBook = (): Hit | null => {
+    if (!book.root.visible) return null;
     const hits = ray.intersectObjects(book.meshes, false);
     if (!hits.length) return null;
     const h = hits[0];
-    return { leaf: h.object.userData.leaf as number, local: book.book.worldToLocal(h.point.clone()) };
+    return { leaf: h.object.userData.leaf as number, local: book.book.worldToLocal(h.point.clone()), distance: h.distance };
   };
 
   const pointerLocalX = (e: PointerEvent): number | null => {
@@ -359,10 +343,17 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     'pointerdown',
     (e) => {
       markInteracted();
-      if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (rig.mode === 'fold' || book.isMoving) return;
-      const hit = pick(e);
-      if (!hit) return;
+      if (!e.isPrimary || e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || press || desk.grabbing) return;
+      setNdc(e);
+      const hit = pickBook();
+      if (desk.grab(e, ray, hit?.distance ?? Infinity)) {
+        rig.controls.enabled = false;
+        book.setHover(-1, 0);
+        dom.style.cursor = 'grabbing';
+        dom.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (!hit || book.isMoving) return;
       const side = hit.local.x >= 0 ? 1 : -1;
       const leaf = side > 0 ? book.topRightLeaf() : book.topLeftLeaf();
       if (leaf < 0) return;
@@ -374,6 +365,11 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   );
 
   dom.addEventListener('pointermove', (e) => {
+    if (desk.grabbing) {
+      setNdc(e);
+      desk.move(e, ray.ray);
+      return;
+    }
     if (press && press.id === e.pointerId) {
       const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
       if (!press.dragging && moved > 8 && Math.abs(e.clientY - press.y) > Math.abs(e.clientX - press.x) * 1.4) {
@@ -409,8 +405,16 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
       }
       return;
     }
-    if (e.pointerType === 'mouse' && rig.mode !== 'fold' && !book.isMoving && e.buttons === 0) {
-      const hit = pick(e);
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      setNdc(e);
+      const hit = pickBook();
+      if (desk.hover(ray, hit?.distance ?? Infinity)) {
+        dom.style.cursor = 'grab';
+        book.setHover(-1, 0);
+        return;
+      }
+      dom.style.cursor = 'default';
+      if (rig.mode === 'fold' || book.isMoving) return;
       let leaf = -1;
       let amount = 0;
       if (hit) {
@@ -429,6 +433,15 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   });
 
   const release = (e: PointerEvent): void => {
+    if (desk.release(e.pointerId, e.type !== 'pointerup')) {
+      rig.controls.enabled = true;
+      if (dom.hasPointerCapture(e.pointerId)) dom.releasePointerCapture(e.pointerId);
+      setNdc(e);
+      const hover = e.type === 'pointerup' && e.pointerType === 'mouse' && desk.hover(ray, pickBook()?.distance ?? Infinity);
+      if (!hover) desk.hover();
+      dom.style.cursor = hover ? 'grab' : 'default';
+      return;
+    }
     if (!press || press.id !== e.pointerId) return;
     const p = press;
     press = null;
@@ -469,6 +482,15 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
   };
   dom.addEventListener('pointerup', release);
   dom.addEventListener('pointercancel', release);
+  dom.addEventListener('lostpointercapture', (e) => {
+    if (desk.grabbing) release(e);
+  });
+  dom.addEventListener('pointerleave', () => {
+    if (desk.grabbing) return;
+    desk.hover();
+    book.setHover(-1, 0);
+    dom.style.cursor = 'default';
+  });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && rig.isFocus) {
@@ -479,6 +501,15 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
 
   let propsT = 0;
   const setView = (mode: ViewMode, instant = false): void => {
+    const pointer = desk.cancel();
+    if (pointer !== undefined) {
+      rig.controls.enabled = true;
+      if (dom.hasPointerCapture(pointer)) dom.releasePointerCapture(pointer);
+      dom.style.cursor = 'default';
+    }
+    const showDeskProps = mode !== 'fold';
+    desk.show(showDeskProps);
+    if (!showDeskProps) dom.style.cursor = 'default';
     rig.setView(mode, instant);
     const fold = mode === 'fold';
     book.root.visible = !fold;
@@ -550,6 +581,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     post.setParams({ vignette: lerpN(0.28, 0.05, readMix), grain: lerpN(0.011, 0.004, readMix), bloom: lerpN(0.2, 0.03, readMix) });
     book.update(dt);
     rig.update(dt);
+    desk.update(dt, camera);
     for (let i = 0; i < DUST; i++) {
       const p = i * 3;
       dustPos[p] += (dustVel[p] + Math.sin(elapsed * 0.4 + i) * 0.006) * dt * 2.2;
@@ -581,6 +613,7 @@ export async function createScene(host: HTMLElement, rendered: RenderedFace[], c
     goTo,
     next: () => goTo(book.spreadIndex + 1),
     prev: () => goTo(book.spreadIndex - 1),
+    useDeskProp: () => desk.useHovered(),
     setView,
     setLight,
     lightPreset: () => preset,

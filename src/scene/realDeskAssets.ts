@@ -24,6 +24,9 @@ export interface RealAssets {
   plaster: PBRSet;
   paperNormal: THREE.Texture;
   props: THREE.Group;
+  spectacles: THREE.Group;
+  cup: THREE.Group;
+  clipboard: THREE.Group;
   sideProps: SideProp[];
   lampHead: THREE.Vector3;
   lampBulbMaterials: THREE.MeshStandardMaterial[];
@@ -51,6 +54,7 @@ interface ModelOpts {
   scale: number;
   rotX?: number;
   hide?: string[];
+  only?: string;
   drop?: string[];
   seatAtOriginY?: boolean;
   noShadow?: boolean;
@@ -60,6 +64,12 @@ interface ModelOpts {
 async function loadRealModel(loader: GLTFLoader, aniso: number, o: ModelOpts): Promise<THREE.Group> {
   const gltf = await loader.loadAsync(url(`models/${o.name}/${o.name}.gltf`));
   const model = gltf.scene;
+  if (o.only) {
+    const node = model.getObjectByName(o.only);
+    if (!node) throw new Error(`Missing model node: ${o.only}`);
+    model.attach(node);
+    for (const child of [...model.children]) if (child !== node) child.removeFromParent();
+  }
   for (const n of o.hide ?? []) {
     const node = model.getObjectByName(n);
     node?.removeFromParent();
@@ -166,13 +176,16 @@ export async function loadRealAssets(renderer: THREE.WebGLRenderer): Promise<Rea
   paperNormal.anisotropy = aniso;
 
   const gl = new GLTFLoader();
-  const [lampEnv, dayEnv, lamp, cassette, notebook, magnifier] = await Promise.all([
+  const [lampEnv, dayEnv, lamp, cassette, notebook, magnifier, spectacles, cup, clipboard] = await Promise.all([
     env('comfy_cafe_1k.hdr'),
     env('brown_photostudio_02_1k.hdr'),
     loadRealModel(gl, aniso, { name: 'desk_lamp_arm_01', scale: 4.35, seatAtOriginY: true, noShadow: true }),
     loadRealModel(gl, aniso, { name: 'portable_cassette_player', scale: 10.2, rotX: -Math.PI / 2, drop: ['portable_cassette_player_casette'] }),
     loadRealModel(gl, aniso, { name: 'binder_notebook', scale: 7.2, hide: ['binder_notebook_closed'] }),
     loadRealModel(gl, aniso, { name: 'magnifying_glass_01', scale: 5.8, rotX: -Math.PI / 2 }),
+    loadRealModel(gl, aniso, { name: 'round_spectacles', scale: 5.6, noShadow: true }),
+    loadRealModel(gl, aniso, { name: 'tea_set_01', only: 'tea_set_01_cup_small_01', scale: 7, noShadow: true }),
+    loadRealModel(gl, aniso, { name: 'clipboard', scale: 4.1, noShadow: true }),
   ]);
   pmrem.dispose();
 
@@ -189,7 +202,13 @@ export async function loadRealAssets(renderer: THREE.WebGLRenderer): Promise<Rea
   props.add(lamp);
   put(cassette, 3.58, -0.8, -0.38);
   put(notebook, -3.95, 0.3, 0.24);
-  put(magnifier, 2.68, 0.95, -0.92);
+  put(magnifier, 4.15, 1.15, -0.92);
+  spectacles.position.set(-2.08, 0, 2.55);
+  spectacles.rotation.y = -0.48;
+  cup.position.set(1.38, 0, -2.46);
+  cup.rotation.y = -0.55;
+  clipboard.position.set(3.42, 0, 0.42);
+  clipboard.rotation.y = -0.32;
 
   const lampBulbMaterials: THREE.MeshStandardMaterial[] = [];
   const lampHead = new THREE.Vector3(-3.1, 4.9, -1.1);
@@ -216,6 +235,9 @@ export async function loadRealAssets(renderer: THREE.WebGLRenderer): Promise<Rea
     plaster,
     paperNormal,
     props,
+    spectacles,
+    cup,
+    clipboard,
     sideProps,
     lampHead,
     lampBulbMaterials,
