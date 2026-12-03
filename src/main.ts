@@ -3,6 +3,7 @@ import { FACE_NAMES, SPREAD_LABELS } from './data/fanzineContent';
 import { renderAllFaces } from './textures/renderPageCanvas';
 import { createScene, LightPreset, SceneApi } from './scene/createScene';
 import type { ViewMode } from './scene/CameraRig';
+import { shouldIgnoreGlobalShortcut } from './ui/keyboardGuards';
 
 declare global {
   interface Window {
@@ -166,15 +167,13 @@ async function boot(): Promise<void> {
 
   const helpBtn = $<HTMLButtonElement>('btn-help');
   const help = $('help');
-  helpBtn.addEventListener('click', () => {
-    help.hidden = !help.hidden;
-    helpBtn.setAttribute('aria-expanded', String(!help.hidden));
-  });
+  const setHelpOpen = (open: boolean): void => {
+    help.hidden = !open;
+    helpBtn.setAttribute('aria-expanded', String(open));
+  };
+  helpBtn.addEventListener('click', () => setHelpOpen(help.hidden));
   document.addEventListener('pointerdown', (e) => {
-    if (!help.hidden && !help.contains(e.target as Node) && e.target !== helpBtn) {
-      help.hidden = true;
-      helpBtn.setAttribute('aria-expanded', 'false');
-    }
+    if (!help.hidden && !help.contains(e.target as Node) && e.target !== helpBtn) setHelpOpen(false);
   });
 
   /* ----------------------------------------------------------- reader */
@@ -301,14 +300,31 @@ async function boot(): Promise<void> {
   modeSheet.addEventListener('click', () => setMode(true));
   reader.dataset.mode = 'faces';
 
+  const readerBtn = $<HTMLButtonElement>('btn-reader');
+  const readerCloseBtn = $<HTMLButtonElement>('btn-reader-close');
+  let lastFocusBeforeReader: HTMLElement | null = null;
   const openReader = (open: boolean): void => {
-    if (open) buildReader();
+    if (open) {
+      if (reader.hidden) {
+        const active = document.activeElement;
+        lastFocusBeforeReader = active instanceof HTMLElement && active !== document.body ? active : null;
+      }
+      buildReader();
+    }
+    const wasOpen = !reader.hidden;
     reader.hidden = !open;
-    if (open) pagesHost.scrollTop = 0;
+    if (open) {
+      pagesHost.scrollTop = 0;
+      readerCloseBtn.focus();
+    } else if (wasOpen) {
+      const returnTarget = lastFocusBeforeReader?.isConnected ? lastFocusBeforeReader : readerBtn;
+      lastFocusBeforeReader = null;
+      returnTarget.focus();
+    }
     api.setPaused(open);
   };
-  $('btn-reader').addEventListener('click', () => openReader(reader.hidden));
-  $('btn-reader-close').addEventListener('click', () => openReader(false));
+  readerBtn.addEventListener('click', () => openReader(reader.hidden));
+  readerCloseBtn.addEventListener('click', () => openReader(false));
   $('btn-print').addEventListener('click', () => {
     buildReader();
     window.setTimeout(() => window.print(), 60);
@@ -320,10 +336,11 @@ async function boot(): Promise<void> {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') {
       if (!reader.hidden) openReader(false);
-      help.hidden = true;
+      setHelpOpen(false);
       return;
     }
     if (!reader.hidden) return;
+    if (shouldIgnoreGlobalShortcut(e.target, e.key, api.rig.mode)) return;
     switch (e.key) {
       case 'ArrowRight':
         api.next();

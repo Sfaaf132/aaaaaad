@@ -3,6 +3,7 @@ export class PaperSound {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private lastPlay = 0;
+  private active = new Set<AudioBufferSourceNode>();
 
   private ensure(): AudioContext | null {
     if (!this.ctx) {
@@ -30,6 +31,10 @@ export class PaperSound {
     if (on) {
       this.ensure();
       this.rustle(0.6);
+    } else {
+      for (const src of this.active) src.stop();
+      this.active.clear();
+      if (this.ctx?.state === 'running') void this.ctx.suspend();
     }
   }
 
@@ -61,6 +66,8 @@ export class PaperSound {
     gain.gain.exponentialRampToValueAtTime(peak * 0.45, t + dur * 0.6);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(band).connect(hp).connect(gain).connect(ctx.destination);
+    this.active.add(src);
+    src.onended = () => this.active.delete(src);
     src.start(t, Math.random() * 0.5, dur + 0.05);
   }
 }
