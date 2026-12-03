@@ -30,6 +30,8 @@ export class PaperSound {
     if (on) {
       this.ensure();
       this.rustle(0.6);
+    } else if (this.ctx?.state === 'running') {
+      void this.ctx.suspend();
     }
   }
 
