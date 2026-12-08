@@ -10,7 +10,7 @@ import { RealAssets, loadRealAssets } from './realDeskAssets';
 
 export type LightPreset = 'lamp' | 'day';
 
-export interface SceneCallbacks {
+interface SceneCallbacks {
   onSpreadChange?: (n: number) => void;
   onViewChange?: (mode: ViewMode) => void;
   onFirstInteraction?: () => void;

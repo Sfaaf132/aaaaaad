@@ -54,7 +54,7 @@ const FilmicLensShader = {
   `,
 };
 
-export interface PostParams {
+interface PostParams {
   bloom?: number;
   vignette?: number;
   grain?: number;

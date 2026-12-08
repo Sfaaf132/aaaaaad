@@ -49,10 +49,6 @@ button {
   outline: none;
 }
 
-.loader {
-  position: absolute;
-}
-
 #loader {
   position: absolute;
   inset: 0;

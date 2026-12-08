@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { createBlankMaterial } from './faceMaterials';
 
-export const PW = 1.32;
-export const PH = 1.86;
+const PW = 1.32;
+const PH = 1.86;
 const BASE_Y = 0.012;
 
-export const FOLD_STEPS = [
+const FOLD_STEPS = [
   { until: 0.06, label: 'Hoja abierta · 8 caras en 1 pliego' },
   { until: 0.34, label: '1. Doblez horizontal a la mitad' },
   { until: 0.7201, label: '2. Apertura en cruz (corte central)' },

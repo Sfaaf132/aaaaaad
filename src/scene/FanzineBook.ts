@@ -2,10 +2,10 @@ import * as THREE from 'three';
 
 export const PAGE_W = 2.1;
 export const PAGE_H = 2.97;
-export const SEG_X = 44;
-export const SEG_Z = 24;
-export const HALF_THICKNESS = 0.0022;
-export const LEAF_STEP = 0.014;
+const SEG_X = 44;
+const SEG_Z = 24;
+const HALF_THICKNESS = 0.0022;
+const LEAF_STEP = 0.014;
 export const LEAVES = 4;
 
 const BASE_Y = 0.016;
@@ -38,11 +38,6 @@ interface Leaf {
   edge: THREE.Mesh;
   edgePos: Float32Array;
 }
-
-const smoothstep = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 const PERIM: number[] = (() => {
   const out: number[] = [];
