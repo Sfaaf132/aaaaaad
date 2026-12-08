@@ -27,15 +27,11 @@ import {
   fitText,
   measureWrapped,
   setLetterSpacing,
-  stampBox,
 } from './zineIllustrations';
 
-export { drawWrappedText };
-
-export const PAGE_PX_W = 1536;
-export const PAGE_PX_H = 2172;
+const PAGE_PX_W = 1536;
+const PAGE_PX_H = 2172;
 const W = PAGE_PX_W;
-const H = PAGE_PX_H;
 const OUTER = 76;
 const SPINE = 104;
 const BOTTOM = 2022;
@@ -274,7 +270,6 @@ function darkBand(ctx: Ctx, x: number, y: number, w: number, h: number): void {
 
 /* ----------------------------------------------------------------- faces */
 
-const CREAM_INK = '#e9dfc9';
 
 function face1(S: PrintSurface): void {
   const c = S.ctx;
@@ -482,9 +477,8 @@ function face5(S: PrintSurface): void {
   title(c, L, d.title, 250, 130, '#f6f0e2');
   const lw = 640;
   const rw = 520;
-  const a = drawArchivalPlate(S, 'maus-timeflies-mask', L.x0, 420, lw, 0, { grade: 'comic-ink', margin: 0, fig: 'FIG. 08 · Art con máscara de ratón en su mesa · Maus II', captionColor: '#cbbfa6' });
+  drawArchivalPlate(S, 'maus-timeflies-mask', L.x0, 420, lw, 0, { grade: 'comic-ink', margin: 0, fig: 'FIG. 08 · Art con máscara de ratón en su mesa · Maus II', captionColor: '#cbbfa6' });
   drawArchivalPlate(S, 'maus-hellplanet-grief', L.x1 - rw, 420, rw, 0, { grade: 'comic-ink', margin: 0, fig: 'FIG. 09 · Prisionero en el planeta infierno · 1968', captionColor: '#cbbfa6' });
-  void a;
   const cardsTop = 1818;
   dropCapColumn(c, d.p1, d.p2, L.x0, BAND + 50, L.w, cardsTop - 70 - (BAND + 50), { max: 36 });
   fitLine(c, d.stampsLabel, L.x0, cardsTop - 32, L.w, { font: (s) => `600 ${s}px ${FONT_MONO}`, max: 20, color: CRIMSON, spacing: 3 });
@@ -629,14 +623,14 @@ function face8(S: PrintSurface): void {
 
 const FACES: ((S: PrintSurface) => void)[] = [face1, face2, face3, face4, face5, face6, face7, face8];
 
-export function renderFace(index: number, imgs: Imgs): RenderedFace {
+function renderFace(index: number, imgs: Imgs): RenderedFace {
   const { surf, albedo, roughness } = createPrintSurface(PAGE_PX_W, PAGE_PX_H, 1000 + index * 77, imgs);
   FACES[index](surf);
   applyPhysicalPrintFinish(surf, (index + 1) % 2 === 1, index === 0, albedo, roughness);
   return { canvas: albedo, roughness };
 }
 
-export async function loadFonts(): Promise<void> {
+async function loadFonts(): Promise<void> {
   const specs = [
     `400 40px Anton`,
     `400 40px Newsreader`,
@@ -668,5 +662,3 @@ export async function renderAllFaces(onProgress?: (i: number) => void): Promise<
   }
   return { faces: out, imgs };
 }
-
-void FONT_TYPE;

@@ -2,9 +2,9 @@ import { ImageId } from './imageLoader';
 import { FONT_MONO, Rnd, makeRng, setLetterSpacing, wrapLines } from './zineIllustrations';
 
 export type Imgs = Record<ImageId, HTMLImageElement>;
-export type Grade = 'comic-ink' | 'archival-bw' | 'warm-print' | 'raw';
+type Grade = 'comic-ink' | 'archival-bw' | 'warm-print' | 'raw';
 
-export interface Crop {
+interface Crop {
   sx: number;
   sy: number;
   sw: number;
@@ -87,7 +87,7 @@ export function drawRealPaperSheet(S: PrintSurface, variant: 'cover' | 'interior
   }
 }
 
-export interface KraftOpts {
+interface KraftOpts {
   content?: (c: CanvasRenderingContext2D, w: number, h: number) => void;
 }
 
@@ -187,7 +187,7 @@ function gradeImage(img: HTMLImageElement, crop: Crop | undefined, tw: number, t
   return cv;
 }
 
-export interface PlateOpts {
+interface PlateOpts {
   crop?: Crop;
   grade?: Grade;
   fig?: string;
@@ -200,7 +200,7 @@ export interface PlateOpts {
   flat?: boolean;
 }
 
-export interface PlateResult {
+interface PlateResult {
   ix: number;
   iy: number;
   iw: number;
@@ -278,7 +278,7 @@ export function drawFeatheredArt(S: PrintSurface, id: ImageId, cx: number, y: nu
   edge(0, y + h + 2, 0, y + h - fade * 1.4, x - 2, y + h - fade * 1.4, w + 4, fade * 1.4 + 2);
 }
 
-export interface BleedOpts {
+interface BleedOpts {
   crop?: Crop;
   grade?: Grade;
   fadeColor?: string;

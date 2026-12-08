@@ -5,13 +5,13 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 const BASE = import.meta.env.BASE_URL;
 const url = (p: string): string => `${BASE}assets3d/${p}`;
 
-export interface PBRSet {
+interface PBRSet {
   map: THREE.Texture;
   normalMap: THREE.Texture;
   roughnessMap: THREE.Texture;
 }
 
-export interface SideProp {
+interface SideProp {
   group: THREE.Group;
   base: THREE.Vector3;
   dir: number;

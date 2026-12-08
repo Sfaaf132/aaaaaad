@@ -1,5 +1,3 @@
-export const TITLE = 'MAUS: El sobreviviente';
-
 export const cover = {
   masthead: 'MAUS',
   banner: 'EL SOBREVIVIENTE',

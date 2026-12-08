@@ -5,7 +5,6 @@ export const INK = '#161311';
 export const CHARCOAL = '#3A342E';
 export const OXBLOOD = '#8B231D';
 export const CRIMSON = '#a82820';
-export const PAPER = '#ECE3D2';
 
 export const FONT_DISPLAY = "Anton, Impact, 'Arial Narrow', sans-serif";
 export const FONT_SERIF = "Newsreader, Georgia, 'Times New Roman', serif";
@@ -43,7 +42,7 @@ export function wrapLines(ctx: Ctx, text: string, maxW: number): string[] {
   return lines;
 }
 
-export interface WrapOpts {
+interface WrapOpts {
   align?: CanvasTextAlign;
   maxY?: number;
 }
@@ -73,7 +72,7 @@ export function measureWrapped(ctx: Ctx, text: string, maxW: number, lineH: numb
   return wrapLines(ctx, text, maxW).length * lineH;
 }
 
-export interface FitOpts {
+interface FitOpts {
   font: (size: number) => string;
   maxSize: number;
   minSize: number;
@@ -97,23 +96,4 @@ export function fitText(ctx: Ctx, text: string, x: number, y: number, w: number,
   const end = drawWrappedText(ctx, text, x, y, w, size * o.lineRatio, { align: o.align, maxY: y + h });
   ctx.restore();
   return end;
-}
-
-export function stampBox(ctx: Ctx, x: number, y: number, w: number, h: number, text: string, size: number, angle: number, color = OXBLOOD): void {
-  ctx.save();
-  ctx.translate(x + w / 2, y + h / 2);
-  ctx.rotate(angle);
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.92;
-  ctx.lineWidth = 5;
-  ctx.strokeRect(-w / 2, -h / 2, w, h);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(-w / 2 + 9, -h / 2 + 9, w - 18, h - 18);
-  ctx.font = `${size}px ${FONT_TYPE}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  setLetterSpacing(ctx, 2);
-  ctx.fillText(text, 0, 2);
-  ctx.restore();
 }
