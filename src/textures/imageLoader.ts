@@ -1,6 +1,5 @@
 export type ImageId =
   | 'maus-cover-complete'
-  | 'maus-cover-vol2'
   | 'art-spiegelman'
   | 'cassette-1968'
   | 'sosnowiec-ghetto'
@@ -22,7 +21,6 @@ export type ImageId =
 
 const FILES: Record<ImageId, string> = {
   'maus-cover-complete': 'maus-cover-complete.jpg',
-  'maus-cover-vol2': 'maus-cover-vol2.jpg',
   'art-spiegelman': 'art-spiegelman.jpg',
   'cassette-1968': 'cassette-1968.jpg',
   'sosnowiec-ghetto': 'sosnowiec-ghetto.jpg',
